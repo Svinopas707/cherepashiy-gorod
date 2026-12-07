@@ -219,7 +219,7 @@
   // запас минут прыжка (VK): тратится весь сразу
   function jumpBank(S) { if (!(S.m.bank > 0) || atShore(S) || !(perSec(S) > 0)) return 0; const n = cap(baseInc(S) * S.m.bank * 60); S.m.bank = 0; gain(S, n); return n; }
   // покупки за деньги: цена в голосах VK тут, на Пикабу цены в рублях заводятся в Студии с теми же id
-  const PACKS = [{ id: 'pearl_s', name: 'ГОРСТЬ ЖЕМЧУГА', n: 30, votes: 3 }, { id: 'pearl_m', name: 'МЕШОЧЕК ЖЕМЧУГА', n: 80, votes: 7 }, { id: 'pearl_l', name: 'ЛАРЕЦ ЖЕМЧУГА', n: 200, votes: 15 }, { id: 'noads', name: 'БЕЗ РЕКЛАМЫ МЕЖДУ МОРЯМИ', votes: 10 }];
+  const PACKS = [{ id: 'pearl_s', name: 'ГОРСТЬ ЖЕМЧУГА', n: 30, votes: 3 }, { id: 'pearl_m', name: 'МЕШОЧЕК ЖЕМЧУГА', n: 80, votes: 7 }, { id: 'pearl_l', name: 'ЛАРЕЦ ЖЕМЧУГА', n: 200, votes: 15 }];
   function grant(S, id) { const p = PACKS.find(x => x.id === id); if (!p) return false; if (p.n) S.m.pearl += p.n; else S.m.noads = 1; return true; }
   const AD_CHEST = 300, adChestPrize = S => Math.max(200, perSec(S) / (S.boost > 0 ? GUEST.mul : 1) * AD_CHEST); // сундук за видео: пять минут дохода
   // скины панциря: только вид, на доход не влияют
