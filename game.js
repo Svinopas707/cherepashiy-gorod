@@ -5,7 +5,7 @@
 (() => {
   const PROMO = Q.has('promo'); const E = ECON, SAVE_KEY = 'turtle.save', NOSAVE = Q.has('nosave') || Q.has('demo') || Q.has('models');
   let S = E.newState(), shown = 1, T = 0, disp = 0, tab = 0, mode = 0, ready = false;
-  const scroll = [0, 0, 0], maxScroll = [0, 0, 0]; let cove = false, pick = 'green', sawLeg = false, adBusy = false, achT = 0, story = -1; const bq = [];
+  const scroll = [0, 0, 0, 0], maxScroll = [0, 0, 0, 0]; let cove = false, pick = 'green', sawLeg = false, adBusy = false, achT = 0, story = -1; const bq = [];
   const STORY = ['ДАВНЫМ-ДАВНО НА ТЁПЛОМ БЕРЕГУ ВЫЛУПИЛАСЬ ЧЕРЕПАШКА И УПЛЫЛА В МОРЕ', 'ОДНАЖДЫ НА ЕЁ ПАНЦИРЬ ВЫБРАЛСЯ РЫБАК. ОГЛЯДЕЛСЯ И РЕШИЛ ОСТАТЬСЯ', 'ЧЕРЕПАХА РАСТЁТ, ГОРОД РАСТЁТ ВМЕСТЕ С НЕЙ. ВПЕРЕДИ ШЕСТЬ МОРЕЙ И ДОРОГА ДОМОЙ, НА БЕРЕГ'];
   const today = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 864e5), tasksOn = () => S.size >= 2 || S.m.paths > 0;
   const masterNote = r => { if (r) bq.push({ a: r.m.name, b: (r.lv === 1 ? 'НОВЫЙ МАСТЕР В ГОРОДЕ. ' : 'МАСТЕР НАБРАЛСЯ ОПЫТА. ') + r.m.d + ' ×' + (r.lv + 1) }); };
@@ -15,7 +15,7 @@
   const floats = [], flies = [], puffs = [], ripples = [], flashRow = {};
   let bob = 0, bobV = 0, hop = 0, flash = 0, bump = -9, molt = null, banner = null, modal = null, barMax = 0, growHintT = -1, sawUpg = false, tapTimes = [], hits = [];
   const MODES = ['×1', '×10', 'МАКС'];
-  const wbuf = mk(1, 1); let wg = wbuf.getContext('2d'), chest = null, chestNext = 18, gotChest = false, guest = null, guestNext = 80 + Math.random() * 40, gotGuest = false, dry = 0, live = [], liveGot = {}, liveN = 0, adChestNext = 150;
+  const wbuf = mk(1, 1); let wg = wbuf.getContext('2d'), chest = null, chestNext = 18, gotChest = false, guest = null, guestNext = 80 + Math.random() * 40, gotGuest = false, dry = 0, live = [], liveGot = {}, liveN = 0, folk = [], grab = null, drops = {}, adChestNext = 150;
   const toUI = (L, wx, wy) => [L.V.x + wx * L.W.K, L.V.y + wy * L.W.K];
 
   const f1 = n => { if (n > 0 && n < 100) { const r = Math.floor(n * 10 + 1e-9) / 10; if (r % 1) return r.toFixed(1).replace('.', ','); } return E.fmt(n); };
@@ -81,7 +81,7 @@
     }
     if (guest && Math.hypot(x - guest.x, y - guest.y) < (guest.big ? 20 : 15)) { catchGuest(x, y, ux, uy); return; }
     const lv = live.find(q => !liveGot[q[3]] && Math.hypot(x - q[0], y - q[1]) < q[2]); // живность: каждую можно поймать один раз, меньше секунды дохода
-    if (lv) { liveGot[lv[3]] = 1; liveN++; const prize = Math.max(10, E.perSec(S) / (S.boost > 0 ? E.GUEST.mul : 1) * 0.8 + E.tapValue(S) * 3); E.gain(S, prize); floats.push({ x, y: y - 8, txt: lv[4] + ' +' + E.fmt(prize), t0: T, gold: true }); puffAt(x, y, 10, ['#d6ecf0', '#fff3c4', '#8fd0e0'], 30); SND.coin(); hop = 0.5; return; }
+    if (lv) { liveGot[lv[3]] = 1; liveN++; const prize = Math.max(10, E.perSec(S) / (S.boost > 0 ? E.GUEST.mul : 1) * 0.5 + E.tapValue(S) * 2); E.gain(S, prize); floats.push({ x, y: y - 8, txt: lv[4] + ' +' + E.fmt(prize), t0: T, gold: true }); puffAt(x, y, 10, ['#d6ecf0', '#fff3c4', '#8fd0e0'], 30); SND.coin(); hop = 0.5; return; }
     E.heatTap(S); let v = E.tapValue(S); const gold = Math.random() < E.goldChance(S); if (gold) v *= 10;
     E.gain(S, v); S.taps++; E.note(S, 'taps');
     let hb = null; for (let i = bhit.length - 1; i >= 0 && !hb; i--) { const q = bhit[i]; if (Math.abs(x - q[0]) < q[2] && y > q[1] - q[5] / 2 - 3 && y < q[1] + q[5] / 2 + 4) hb = q; }
@@ -98,7 +98,7 @@
     for (; autoAcc >= 1; autoAcc--) { E.heatTap(S); const v = E.tapValue(S); E.gain(S, v); S.taps++; E.note(S, 'taps'); const W = lay().W, G = WORLD.geom(shown), a = Math.random() * 6.283, x = W.TX + Math.cos(a) * (G.A + 22), y = W.TY + Math.sin(a) * (G.B + 16) + 8; if (S.taps % 2) floats.push({ x, y: y - 6, txt: '+' + f1(v), t0: T }); ripples.push({ x, y, t0: T }); bobV += 10; SND.tap(S.taps); }
   }
   const SAY = { pilot: ['ОПЯТЬ СЕЛИ НА МЕЛЬ', 'НУЖНЫ ЛОЦМАНЫ'], lighthouse: ['НИЧЕГО НЕ ВИДНО', 'ГДЕ НАШИ ЛОДКИ?'], stove: ['ХОЛОДНО. ГДЕ ПЕЧИ?', 'НОС ОТМЁРЗ'], breakw: ['КРЫШУ СДУВАЕТ!', 'ДЕРЖИТЕ ШАПКИ'], lamp: ['ТЕМНО, ХОТЬ ГЛАЗ ВЫКОЛИ', 'КТО ВЗЯЛ ФОНАРЬ?'] };
-  const SAY0 = ['ХОРОШО ПЛЫВЁМ', 'А КТО РУЛИТ?', 'РЫБА НЫНЧЕ КРУПНАЯ', 'ЧЕРЕПАХА, НЕ КАЧАЙ', 'ВИЖУ ДЕЛЬФИНОВ!', 'ЕЩЁ БЫ ОДНУ ХИЖИНУ', 'БЕЛЬЁ ОПЯТЬ МОКРОЕ', 'СОСЕДИ ШУМЯТ'];
+  const SAY0 = ['ХОРОШО ПЛЫВЁМ', 'А КТО РУЛИТ?', 'РЫБА НЫНЧЕ КРУПНАЯ', 'ЧЕРЕПАХА, НЕ КАЧАЙ', 'ВИЖУ ДЕЛЬФИНОВ!', 'ЕЩЁ БЫ ОДНУ ХИЖИНУ', 'БЕЛЬЁ ОПЯТЬ МОКРОЕ', 'СОСЕДИ ШУМЯТ', 'ПОДНИМИ МЕНЯ, ПОКАТАЙ'];
   function talk() { // жители говорят о том, что сейчас важно
     if (say && T - say.t0 > 3.6) say = null; if (say || T < sayNext || E.atShore(S) || story >= 0 || modal || !E.total(S)) return;
     const tr = E.trouble(S), open = tr && tr.have < tr.need, r = Math.random(); let pool = SAY0;
@@ -260,24 +260,36 @@
     const grow = gr.need ? 'ДО РОСТА ' + gr.have + '/' + gr.need : (nx ? 'ЧЕРЕПАХА ВЫРОСЛА' : 'ЧЕРЕПАХА ДОМА');
     if (PORT) { top.length = 0; top.push(['+' + f1(inc) + '/СЕК  ТАП +' + f1(E.tapValue(S)) + (ht >= 0.99 ? ' РАЗГОН!' : ''), ht >= 0.99 ? UI.gold : UI.ink]); } // на телефоне плашка ниже, чтобы не закрывать город
     const low = [], open = tr && tr.have < tr.need;
-    if (!PORT || !open) low.push([S.cross > 0 ? 'ОТКРЫТОЕ МОРЕ' : E.SEAS[S.sea].name + (tr && !PORT ? '' : ''), UI.dim]);
-    if (open && PORT) low.push([tr.bad + ' -' + Math.round((1 - tr.mul) * 100) + '%: ' + E.B[tr.fix].name + ' ' + tr.have + '/' + tr.need, UI.bad]);
-    else if (open) low.push([tr.bad + ': ДОХОД -' + Math.round((1 - tr.mul) * 100) + '%', UI.bad], [E.B[tr.fix].name + ' ' + tr.have + '/' + tr.need, UI.bad]);
+    if (!open) low.push([S.cross > 0 ? 'ОТКРЫТОЕ МОРЕ' : E.SEAS[S.sea].name + (tr && !PORT ? '' : ''), UI.dim]);
+    if (open && PORT) low.push([tr.bad + ' -' + Math.round((1 - tr.mul) * 100) + '%: ' + (tr.rel ? 'НОВЫЙ ' : '') + E.B[tr.fix].name + ' ' + tr.have + '/' + tr.need, UI.bad]);
+    else if (open) low.push([tr.bad + ': ДОХОД -' + Math.round((1 - tr.mul) * 100) + '%', UI.bad], [(tr.rel ? 'НОВЫЙ ' : '') + E.B[tr.fix].name + ' ' + tr.have + '/' + tr.need, UI.bad]);
     else if (tr && !PORT) low.push(['БЕДА СНЯТА: ' + tr.bad, UI.green]);
-    if (S.m.pearl > 0 && !PORT) low.push(['ЖЕМЧУГ ' + S.m.pearl, '#d8e6f2']);
+    let pearlRow = -1; if (!PORT && S.m.pearl > 0) { pearlRow = low.length; low.push(['ЖЕМЧУГ ' + S.m.pearl, '#d8e6f2']); }
     if (S.boost > 0) { top[0][1] = UI.gold; low.push(['ЗОЛОТОЙ ЧАС ×' + E.GUEST.mul + '  0:' + String(Math.ceil(S.boost)).padStart(2, '0'), UI.gold]); }
-    const dyT = (top.length - 2) * 10;
-    const bw = 84, w = Math.max(11 + textW(E.fmt(disp)) * 2, textW(grow), bw, ...top.map(l => textW(l[0])), ...low.map(l => textW(l[0]))) + 9, y2 = y + 42 + dyT + (gr.need ? 18 : 11);
-    panel(x - 4, y - 4, w, y2 - y + low.length * 10 + 5, 0.46);
-    ico(x, y + 3 + by); textBig(E.fmt(disp), x + 11, y + by, UI.gold);
-    top.forEach((l, i) => text(l[0], x, y + 19 + i * 10, l[1]));
-    text(grow, x, y + 42 + dyT, gr.need ? UI.ink : UI.gold);
-    if (gr.need) { const fr = Math.min(1, (gr.have - gr.from) / (gr.need - gr.from)); barMax = Math.max(barMax, fr); g.fillStyle = 'rgba(16,26,34,0.75)'; g.fillRect(x, y + 52 + dyT, bw, 5); g.fillStyle = UI.green; g.fillRect(x + 1, y + 53 + dyT, Math.round((bw - 2) * barMax), 3); } // полоса назад не едет
-    low.forEach((l, i) => text(l[0], x, y2 + i * 10, l[1]));
+    const dyT = (top.length - 2) * 10, bw = 84; let autoY = 20;
+    const bar = (bx, by2) => { const fr = Math.min(1, (gr.have - gr.from) / (gr.need - gr.from)); barMax = Math.max(barMax, fr); g.fillStyle = 'rgba(16,26,34,0.75)'; g.fillRect(bx, by2, bw, 5); g.fillStyle = UI.green; g.fillRect(bx + 1, by2 + 1, Math.round((bw - 2) * barMax), 3); }; // полоса назад не едет
+    if (PORT) {
+      const w = Math.max(11 + textW(E.fmt(disp)) * 2, textW(grow), bw, ...top.map(l => textW(l[0])), ...low.map(l => textW(l[0]))) + 9, y2 = y + 42 + dyT + (gr.need ? 18 : 11);
+      panel(x - 4, y - 4, w, y2 - y + low.length * 10 + 5, 0.46);
+      ico(x, y + 3 + by); textBig(E.fmt(disp), x + 11, y + by, UI.gold);
+      top.forEach((l, i) => text(l[0], x, y + 19 + i * 10, l[1]));
+      text(grow, x, y + 42 + dyT, gr.need ? UI.ink : UI.gold); if (gr.need) bar(x, y + 52 + dyT);
+      low.forEach((l, i) => text(l[0], x, y2 + i * 10, l[1]));
+    } else { // широкий экран: счёт слева вверху, рост и море справа вверху. Одна высокая плашка закрывала маленькую черепаху
+      const w1 = Math.max(11 + textW(E.fmt(disp)) * 2, ...top.map(l => textW(l[0]))) + 9;
+      panel(x - 4, y - 4, w1, 19 + top.length * 10 + 5, 0.46);
+      ico(x, y + 3 + by); textBig(E.fmt(disp), x + 11, y + by, UI.gold);
+      top.forEach((l, i) => text(l[0], x, y + 19 + i * 10, l[1]));
+      const gh = gr.need ? 18 : 10, w2 = Math.max(bw, textW(grow), ...low.map(l => textW(l[0]))) + 10, rx = L.V.x + L.V.w - w2 - 4, ry = L.V.y + 20, h2 = gh + low.length * 10 + 7;
+      panel(rx, ry, w2, h2, 0.46); text(grow, rx + 5, ry + 4, gr.need ? UI.ink : UI.gold); if (gr.need) bar(rx + 5, ry + 14);
+      low.forEach((l, i) => text(l[0], rx + 5, ry + 4 + gh + i * 10, l[1]));
+      if (pearlRow >= 0) hit(rx, ry + 2 + gh + pearlRow * 10, w2, 11, () => { tab = 3; SND.ui(); });
+      autoY = ry + h2 + 3;
+    }
     const sl = SND.label, sw = textW(sl) + 8, sx = L.V.x + L.V.w - sw - 4;
     panel(sx, L.V.y + 4, sw, 13, 0.55); text(sl, sx + 4, L.V.y + 7, SND.on ? UI.ink : UI.dim); hit(sx, L.V.y + 4, sw, 13, () => { SND.toggle(); SND.ui(); });
-    if (autoT > 0) { const s = 'АВТОТАП 0:' + String(Math.ceil(autoT)).padStart(2, '0'), w = textW(s) + 8, x = PORT ? L.V.x + 4 : L.V.x + L.V.w - w - 4, y = L.V.y + (PORT ? L.V.h - 58 : 20); panel(x, y, w, 13, 0.7); text(s, x + 4, y + 3, UI.gold); }
-    else if (hasAds() && !E.atShore(S) && T >= autoNext && T > 45 && story < 0) { const s = 'АВТОТАП 1 МИН', w = textW(s) + 19, x = PORT ? L.V.x + 4 : L.V.x + L.V.w - w - 4, y = L.V.y + (PORT ? L.V.h - 58 : 20); panel(x, y, w, 13, 0.7); g.fillStyle = UI.gold; for (let i = 0; i < 4; i++) g.fillRect(x + 5 + i, y + 3 + i, 1, 7 - i * 2); text(s, x + 14, y + 3, UI.ink); hit(x, y, w, 13, () => { SND.ui(); ad(() => { autoT = 60; autoAcc = 0; SND.gold(); banner = { a: 'АВТОТАП', b: 'МИНУТУ ЧЕРЕПАХА ТАПАЕТ САМА', t0: T, small: true }; }); }); }
+    if (autoT > 0) { const s = 'АВТОТАП 0:' + String(Math.ceil(autoT)).padStart(2, '0'), w = textW(s) + 8, x = PORT ? L.V.x + 4 : L.V.x + L.V.w - w - 4, y = L.V.y + (PORT ? L.V.h - 58 : autoY); panel(x, y, w, 13, 0.7); text(s, x + 4, y + 3, UI.gold); }
+    else if (hasAds() && !E.atShore(S) && T >= autoNext && T > 45 && story < 0) { const s = 'АВТОТАП 1 МИН', w = textW(s) + 19, x = PORT ? L.V.x + 4 : L.V.x + L.V.w - w - 4, y = L.V.y + (PORT ? L.V.h - 58 : autoY); panel(x, y, w, 13, 0.7); g.fillStyle = UI.gold; for (let i = 0; i < 4; i++) g.fillRect(x + 5 + i, y + 3 + i, 1, 7 - i * 2); text(s, x + 14, y + 3, UI.ink); hit(x, y, w, 13, () => { SND.ui(); ad(() => { autoT = 60; autoAcc = 0; SND.gold(); banner = { a: 'АВТОТАП', b: 'МИНУТУ ЧЕРЕПАХА ТАПАЕТ САМА', t0: T, small: true }; }); }); }
   }
 
   function shoreCard(L) { // Берег: сначала яйца, потом выбор черепашонка. Панель справа остаётся рабочей
@@ -319,11 +331,11 @@
   function drawPanel(L) {
     const P = L.P; g.fillStyle = '#18262f'; g.fillRect(P.x, P.y, P.w, P.h); g.fillStyle = '#2f4654'; if (PORT) g.fillRect(P.x, P.y, P.w, 1); else g.fillRect(P.x, P.y, 1, P.h);
     const up = upgrades(), nCan = up.can.filter(i => S.shells >= i.cost).length; if (tab === 1) sawUpg = true;
-    const legOn = S.m.paths > 0 || E.atShore(S) || Object.keys(S.m.mas).length > 0, tasks = tasksOn() ? E.tasksOf(S) : [], TABS = legOn ? [['ПОСТРОЙКИ', 'ДОМА'], ['УЛУЧШЕНИЯ', 'УЛУЧШ.'], ['НАСЛЕДИЕ', 'ЯЙЦА']] : [['ПОСТРОЙКИ'], ['УЛУЧШЕНИЯ']]; if (!legOn && tab === 2) tab = 0; if (tab === 2) sawLeg = true;
+    const legOn = S.m.paths > 0 || E.atShore(S) || Object.keys(S.m.mas).length > 0, tasks = tasksOn() ? E.tasksOf(S) : [], TABS = [[0, 'ПОСТРОЙКИ', 'ДОМА'], [1, 'УЛУЧШЕНИЯ', 'УЛУЧШ.'], ...(legOn ? [[2, 'НАСЛЕДИЕ', 'ЯЙЦА']] : []), [3, 'ЛАВКА', 'ЛАВКА']]; if (!legOn && tab === 2) tab = 0; if (tab === 2) sawLeg = true;
     const tw = Math.floor((P.w - 5 - 2 * TABS.length) / TABS.length), nLeg = legOn ? E.LEGACY.filter(x => E.leg(S, x.id) < x.max && S.m.eggs >= E.legCost(S, x.id)).length : 0;
-    const shortT = TABS.some(nn => textW(nn[0]) > tw - 6);
-    TABS.forEach((nn, i) => { const nm = shortT && nn[1] ? nn[1] : nn[0];
-      const x = P.x + 4 + i * (tw + 2), y = P.y + 4, on = tab === i;
+    const shortT = TABS.some(nn => textW(nn[1]) > tw - 6);
+    TABS.forEach((nn, k) => { const i = nn[0], nm = shortT ? nn[2] : nn[1];
+      const x = P.x + 4 + k * (tw + 2), y = P.y + 4, on = tab === i;
       g.fillStyle = on ? '#35505f' : '#223540'; g.fillRect(x + 1, y, tw - 2, 14); g.fillRect(x, y + 1, tw, 13);
       text(nm, x + Math.floor((tw - textW(nm)) / 2), y + 4, on ? UI.ink : UI.dim, false);
       const bd = i === 1 ? nCan + tasks.filter(q => q.done && !q.got).length : i === 2 ? nLeg : 0; if (bd) { const s = String(bd), bw = textW(s) + 4; g.fillStyle = UI.gold; g.fillRect(x + tw - bw - 1, y - 1, bw, 9); text(s, x + tw - bw + 1, y, '#2e2b28', false); }
@@ -375,7 +387,7 @@
       const nc = S.m.cove.length, kinds = new Set(S.m.cove.map(q => q.b)).size;
       row(28, true, 'cove', () => { cove = true; SND.ui(); }); text('БУХТА: ' + nc + ' ' + plur(nc, 'ЧЕРЕПАХА', 'ЧЕРЕПАХИ', 'ЧЕРЕПАХ'), rx + 6, y + 3, UI.ink, false);
       text('ДОХОД +' + Math.round(nc * E.COVE_MUL * 100) + '%. ПОРОД ' + kinds + '/' + E.BREEDS.length, rx + 6, y + 14, UI.green, false); y += 28;
-    } else {
+    } else if (tab === 1) {
       if (tasks.length) {
         row(15, false, 'qh'); text('ЗАДАНИЯ ДНЯ', rx + 6, y + 3, UI.gold, false); const st = 'ДНЕЙ ПОДРЯД ' + S.m.streak; if (textW(st) + textW('ЗАДАНИЯ ДНЯ') + 20 < rw) text(st, rx + rw - 4 - textW(st), y + 3, UI.dim, false); y += 15;
         for (const q of tasks) {
@@ -405,14 +417,15 @@
       row(h, false, 'ach'); text('ДОСТИЖЕНИЯ ' + n + '/' + E.ACH.length + ': +' + n + '%', rx + 6, y + 3, n ? UI.gold : UI.dim, false);
       next.forEach((a, i) => { text(a.name, rx + 6, y + 14 + i * 20, UI.ink, false); text(a.text, rx + 6, y + 23 + i * 20, '#7f8a90', false); });
       if (got.length) text('ПОСЛЕДНЕЕ: ' + got[got.length - 1].name, rx + 6, y + 15 + next.length * 20, UI.green, false); y += h; }
-    if (tab === 1 && (S.m.pearl > 0 || S.m.bank > 0 || E.achCount(S) > 0 || canBuy())) {
+    if (tab === 3) {
       const inc = E.perSec(S) / (S.boost > 0 ? E.GUEST.mul : 1), ls = wrap(E.TUNE.pearlFree ? 'ЖЕМЧУГ ДАЮТ ДОСТИЖЕНИЯ, СОКРОВИЩА И ДНИ ПОДРЯД' : 'МИНУТЫ ПРЫЖКА ДАЮТ ДОСТИЖЕНИЯ, СОКРОВИЩА И ДНИ ПОДРЯД', rw - 12), hh = 16 + ls.length * 10;
       row(hh, false, 'shop'); text('ЛАВКА', rx + 6, y + 3, UI.gold, false); const pl = 'ЖЕМЧУГ ' + S.m.pearl; text(pl, rx + rw - 4 - textW(pl), y + 3, '#d8e6f2', false); ls.forEach((q, i) => text(q, rx + 6, y + 13 + i * 10, '#7f8a90', false)); y += hh;
       const item = (key, name, sub, cost, can, fn) => { row(27, can, key, fn); text(name, rx + 6, y + 3, UI.ink, false); text(sub, rx + 6, y + 14, UI.green, false); const c = cost ? cost + ' ЖЕМЧ.' : 'ДАРОМ'; text(c, rx + rw - 4 - textW(c), y + 14, can ? UI.gold : UI.bad, false); y += 27; };
+      if (canBuy()) E.PACKS.forEach(p => { if (!p.n && S.m.noads) return; row(27, !adBusy, 'pk' + p.id, () => purchase(p)); text(p.name, rx + 6, y + 3, UI.ink, false); text(p.n ? '+' + p.n + ' ЖЕМЧУГА' : 'НАВСЕГДА', rx + 6, y + 14, UI.green, false); const c = prices[p.id] || p.votes + ' ' + plur(p.votes, 'ГОЛОС', 'ГОЛОСА', 'ГОЛОСОВ'); text(c, rx + rw - 4 - textW(c), y + 14, UI.gold, false); y += 27; });
+      if (!canBuy()) { const ls = wrap('ПОКУПКА ЖЕМЧУГА ЗА ДЕНЬГИ РАБОТАЕТ, КОГДА ИГРА ОТКРЫТА НА ПЛОЩАДКЕ', rw - 12), hh = 6 + ls.length * 10; row(hh, false, 'nopay'); ls.forEach((q, i) => text(q, rx + 6, y + 3 + i * 10, '#7f8a90', false)); y += hh; }
       if (S.m.bank > 0) item('bank', 'ПРЫЖОК ИЗ ЗАПАСА: ' + S.m.bank + ' МИН', '+' + E.fmt(inc * S.m.bank * 60), 0, inc > 0 && !E.atShore(S), () => shopDone(E.jumpBank(S), 'ПРЫЖОК ВО ВРЕМЕНИ'));
       E.PEARL.jumps.forEach((j, i) => item('j' + i, 'ПРЫЖОК НА ' + j.h + (j.h === 1 ? ' ЧАС' : ' ЧАСА'), '+' + E.fmt(inc * j.h * 3600), j.cost, S.m.pearl >= j.cost && inc > 0 && !E.atShore(S), () => shopDone(E.jump(S, i), 'ПРЫЖОК ВО ВРЕМЕНИ НА ' + j.h + ' Ч')));
       if (S.cross > 0) item('skip', 'ДОПЛЫТЬ СРАЗУ', 'ПЕРЕХОД БЕЗ ОЖИДАНИЯ', E.PEARL.skip, S.m.pearl >= E.PEARL.skip, () => { if (E.skipCross(S)) { SND.disc(); save(true); } else SND.no(); });
-      if (canBuy()) E.PACKS.forEach(p => { if (!p.n && S.m.noads) return; row(27, !adBusy, 'pk' + p.id, () => purchase(p)); text(p.name, rx + 6, y + 3, UI.ink, false); text(p.n ? '+' + p.n + ' ЖЕМЧУГА' : 'НАВСЕГДА', rx + 6, y + 14, UI.green, false); const c = prices[p.id] || p.votes + ' ' + plur(p.votes, 'ГОЛОС', 'ГОЛОСА', 'ГОЛОСОВ'); text(c, rx + rw - 4 - textW(c), y + 14, UI.gold, false); y += 27; });
       if (E.TUNE.pearlFree || canBuy() || Object.keys(S.m.towns).length) E.TOWNS.forEach(k => { const own = S.m.towns[k.id], on = S.m.town === k.id; row(27, own || S.m.pearl >= k.cost, 'tw' + k.id, () => { if (E.setTown(S, on ? '' : k.id)) { SND.disc(); flash = 0.5; hop = 1; WORLD.setTown(S.m.town); save(true); } else SND.no(); }); text(k.name, rx + 6, y + 3, UI.ink, false); text(on ? 'НАДЕТ. НАЖМИ, ЧТОБЫ СНЯТЬ' : own ? 'КУПЛЕН. НАЖМИ, ЧТОБЫ НАДЕТЬ' : 'КРЫШИ И СТЕНЫ', rx + 6, y + 14, on ? UI.gold : own ? UI.green : '#7f8a90', false); if (!own) { const c = k.cost + ' ЖЕМЧ.'; text(c, rx + rw - 4 - textW(c), y + 14, S.m.pearl >= k.cost ? UI.gold : UI.bad, false); } y += 27; });
       if (E.TUNE.pearlFree || canBuy() || Object.keys(S.m.skins).length) E.SKINS.forEach(k => { const own = S.m.skins[k.id], on = S.m.skin === k.id; row(27, own || S.m.pearl >= k.cost, 'sk' + k.id, () => { if (E.setSkin(S, on ? '' : k.id)) { SND.disc(); flash = 0.5; prebuild(); save(true); } else SND.no(); }); text(k.name, rx + 6, y + 3, UI.ink, false); text(on ? 'НАДЕТ. НАЖМИ, ЧТОБЫ СНЯТЬ' : own ? 'КУПЛЕН. НАЖМИ, ЧТОБЫ НАДЕТЬ' : 'ТОЛЬКО ВИД', rx + 6, y + 14, on ? UI.gold : own ? UI.green : '#7f8a90', false); if (!own) { const c = k.cost + ' ЖЕМЧ.'; text(c, rx + rw - 4 - textW(c), y + 14, S.m.pearl >= k.cost ? UI.gold : UI.bad, false); } y += 27; });
     }
@@ -447,7 +460,15 @@
     if (wbuf.width !== W.ww || wbuf.height !== W.wh) { wbuf.width = W.ww; wbuf.height = W.wh; wg = wbuf.getContext('2d'); wg.imageSmoothingEnabled = false; }
     const ug = g, uw = UW, uh = UH; g = wg; UW = W.ww; UH = W.wh; // мир рисуем в свой холст: у него своя величина точки
     WORLD.setTown(S.m.town);
-    { const tr = E.trouble(S); WORLD.draw(S, T, { TX: W.TX, TY: W.TY, size: shown, bob, hop, nk: E.atShore(S) ? 0 : S.sea === 5 && !Q.has('day') ? 1 : nightK(T), V: { x: 0, y: 0, w: W.ww, h: W.wh }, sea: E.atShore(S) ? 0 : S.sea, live: (live = []), hitB: (bhit = []), bhop: bhopNow(), squint: T - bump < 0.12 && (S.heat || 0) > 0.6, shore: E.atShore(S), laid: S.laid, breed: S.m.breed, skin: S.m.skin, cross: S.cross > 0 || E.atShore(S), left: tr ? 1 - tr.have / tr.need : 0, scroll: dist }); }
+    { const tr = E.trouble(S); WORLD.draw(S, T, { TX: W.TX, TY: W.TY, size: shown, bob, hop, nk: E.atShore(S) ? 0 : S.sea === 5 && !Q.has('day') ? 1 : nightK(T), V: { x: 0, y: 0, w: W.ww, h: W.wh }, sea: E.atShore(S) ? 0 : S.sea, live: (live = []), got: liveGot, folk: (folk = []), held: grab && grab.moved ? grab : null, drops, hitB: (bhit = []), bhop: bhopNow(), squint: T - bump < 0.12 && (S.heat || 0) > 0.6, shore: E.atShore(S), laid: S.laid, breed: S.m.breed, skin: S.m.skin, cross: S.cross > 0 || E.atShore(S), left: tr ? 1 - tr.have / tr.need : 0, scroll: dist }); }
+    if (!E.atShore(S)) for (const q of live) if (!liveGot[q[3]]) { // то, что можно поймать, обведено бегущими искрами
+      const k = Math.floor(T * 5), rx = q[2] + 4, ry = Math.round(q[2] * 0.55) + 3, cx = Math.round(q[0]), cy = Math.round(q[1]);
+      g.fillStyle = `rgba(255,243,196,${(0.1 + 0.05 * Math.sin(T * 4)).toFixed(2)})`; for (let dy = -ry; dy <= ry; dy++) { const w = Math.round(rx * Math.sqrt(1 - (dy / ry) ** 2)); g.fillRect(cx - w, cy + dy, w * 2 + 1, 1); } // светлое пятно под живностью
+      g.fillStyle = 'rgba(255,236,170,0.95)';
+      for (let a = 0; a < 20; a++) { if ((a + k) % 4 === 0) continue; const an = a * 0.31416 + T * 0.9; g.fillRect(Math.round(cx + Math.cos(an) * rx), Math.round(cy + Math.sin(an) * ry), 1, 1); }
+      g.fillStyle = '#ffffff'; g.fillRect(Math.round(q[0]) - 4 + (k % 4) * 3, Math.round(q[1]) - q[2] * 0.55 - 3 - (k % 2), 1, 1);
+    }
+    for (const i in drops) if (T - drops[i].t0 > 2.6) delete drops[i];
     if (chest) { const m = WORLD.chest(), x = Math.round(chest.x), y = Math.round(chest.y + Math.sin(T * 2.2) * 1.2), k = Math.floor(T * 4) % 4; g.fillStyle = 'rgba(214,236,240,0.7)'; g.fillRect(x - 5, y + 3, 10, 1); shd(m, x + 1, y + 2, 0.18); spr(m, x, y); g.fillStyle = '#fff3c4'; g.fillRect(x - 5 + k * 3, y - 8 - (k % 2) * 2, 1, 1); g.fillRect(x + 4 - k * 2, y - 5 + (k % 2), 1, 1); if (chest.ad) { const by = y - 20 - Math.round(Math.sin(T * 3) * 1.5); g.fillStyle = '#1c2a34'; g.fillRect(x - 6, by, 12, 11); g.fillStyle = UI.gold; g.fillRect(x - 6, by, 12, 1); g.fillRect(x - 6, by + 10, 12, 1); for (let i = 0; i < 4; i++) g.fillRect(x - 2 + i, by + 2 + i, 1, 7 - i * 2); } } // табличка со значком «смотреть»
     if (guest) drawGuest();
     for (const r of ripples) { const u = (T - r.t0) / 0.5, R = 3 + u * 11; g.fillStyle = `rgba(214,236,240,${(0.8 * (1 - u)).toFixed(2)})`; for (let a = 0; a < 6.28; a += 0.35) g.fillRect(Math.round(r.x + Math.cos(a) * R * 1.3), Math.round(r.y + Math.sin(a) * R), 1, 1); }
@@ -465,7 +486,7 @@
       const n = E.nextSea(S), sec = Math.ceil(S.cross), lbl = 'ПЛЫВЁМ: ' + n.name + ' ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'), bw = textW(lbl) + 14, bx = Math.round(cx - bw / 2), yy = L.V.y + L.V.h - 27;
       panel(bx, yy, bw, 21, 0.8); text(lbl, bx + 7, yy + 4, UI.ink); g.fillStyle = 'rgba(16,26,34,0.85)'; g.fillRect(bx + 6, yy + 15, bw - 12, 3); g.fillStyle = UI.gold; g.fillRect(bx + 6, yy + 15, Math.round((bw - 12) * Math.max(0, 1 - S.cross / E.crossTime(S, n))), 3); lift = 26;
     } else if (E.sizeOk(S) && !E.canSail(S) && !molt) { // доросла, но беда держит
-      const tr = E.trouble(S), ls = wrap('ЧТОБЫ ПЛЫТЬ ДАЛЬШЕ: ' + E.B[tr.fix].name + ' ' + tr.have + '/' + tr.need, L.V.w - 20), bw = Math.max(...ls.map(textW)) + 14, hh = ls.length * 10 + 7, yy = L.V.y + L.V.h - hh - 6;
+      const tr = E.trouble(S), ls = wrap('ЧТОБЫ ПЛЫТЬ ДАЛЬШЕ: ' + (tr.rel ? 'НОВЫЙ ' : '') + E.B[tr.fix].name + ' ' + tr.have + '/' + tr.need, L.V.w - 20), bw = Math.max(...ls.map(textW)) + 14, hh = ls.length * 10 + 7, yy = L.V.y + L.V.h - hh - 6;
       panel(Math.round(cx - bw / 2), yy, bw, hh, 0.8); centered(ls, cx, yy + 4, UI.bad); lift = hh + 6;
     } else if (E.canSail(S) && !molt) { const lbl = 'ПЛЫТЬ: ' + E.nextSea(S).name, bw = textW(lbl) + 18; btn(Math.round(cx - bw / 2), L.V.y + L.V.h - 26 + Math.round(Math.sin(T * 4)), bw, 18, lbl, doSail); lift = 26; }
     if (banner) { const big = !banner.small, ls = wrap(banner.b, L.V.w - 24), h = (big ? 22 : 14) + ls.length * 10 + 6, bw = Math.min(L.V.w - 8, Math.max(textW(banner.a) * (big ? 2 : 1), ...ls.map(textW)) + 18), y = E.atShore(S) ? L.V.y + (PORT ? 62 : 72) : L.V.y + L.V.h - h - 8 - lift, a = Math.min(1, (T - banner.t0) * 6); g.globalAlpha = a; panel(Math.round(cx - bw / 2), y, bw, h, 0.82); const y2 = centered([banner.a], cx, y + 5, UI.gold, big); centered(ls, cx, y2 + (big ? 0 : 2), UI.ink); g.globalAlpha = 1; }
@@ -513,11 +534,18 @@
     e.preventDefault(); SND.init(); if (!ready || adBusy) return; const p = uiPt(e.clientX, e.clientY), h = find(p), L = lay();
     if (modal || cove || story >= 0) { if (h) h.fn(); return; }
     if (h || inR(p, L.P)) { press = { h, y: p.y, moved: false, sc: scroll[tab], inP: inR(p, L.P) }; return; }
+    if (!E.atShore(S)) { const wx = (p.x - L.V.x) / L.W.K, wy = (p.y - L.V.y) / L.W.K, f = folk.find(q => Math.hypot(wx - q[0], wy - (q[1] - 3)) < 5); if (f) { grab = { i: f[2], x: wx, y: wy, sx: wx, sy: wy, px: p.x, py: p.y, moved: false }; return; } }
     tap(p.x, p.y);
   });
-  addEventListener('pointermove', e => { if (!press) return; const p = uiPt(e.clientX, e.clientY), dy = p.y - press.y; if (Math.abs(dy) > 4) press.moved = true; if (press.moved && press.inP) scroll[tab] = Math.max(0, Math.min(maxScroll[tab], press.sc - dy)); });
-  addEventListener('pointerup', () => { if (press && !press.moved && press.h && !adBusy) press.h.fn(); press = null; });
-  addEventListener('pointercancel', () => { press = null; });
+  const DROP_SAY = ['ЭЙ, ПОЛЕГЧЕ!', 'ПОСТАВЬ, ГДЕ ВЗЯЛ', 'ВЫСОКО!', 'Я САМ ДОЙДУ', 'ЕЩЁ РАЗОК!', 'У МЕНЯ ДЕЛА'], WET_SAY = ['БУЛЬК', 'ВОДА ХОЛОДНАЯ!', 'Я НЕ УМЕЮ ПЛАВАТЬ', 'ТЕПЕРЬ СУШИТЬСЯ'];
+  function dropFolk(q) { // отпустили жителя: на панцире идёт обратно, в воде плюхается и вылезает у края
+    const c = folk.c; if (!c) return; let dx = q.x - c[0], dy = q.y - c[1]; const r = Math.hypot(dx / c[2], dy / c[3]), W = lay().W, wet = r > 1;
+    if (wet) { puffAt(q.x, q.y, 14, ['#d6ecf0', '#ffffff', '#8fd0e0'], 34); ripples.push({ x: q.x, y: q.y, t0: T }); SND.coin(); dx /= r; dy /= r; } else SND.ui();
+    drops[q.i] = { x: dx, y: dy, t0: T }; const pool = wet ? WET_SAY : DROP_SAY; say = { txt: pool[Math.floor(Math.random() * pool.length)], dx: c[0] + dx - W.TX, dy: c[1] + dy - W.TY - 6, t0: T }; sayNext = T + 8;
+  }
+  addEventListener('pointermove', e => { if (grab) { const p = uiPt(e.clientX, e.clientY), L = lay(); grab.x = (p.x - L.V.x) / L.W.K; grab.y = (p.y - L.V.y) / L.W.K; if (Math.hypot(grab.x - grab.sx, grab.y - grab.sy) > 3) grab.moved = true; return; } if (!press) return; const p = uiPt(e.clientX, e.clientY), dy = p.y - press.y; if (Math.abs(dy) > 4) press.moved = true; if (press.moved && press.inP) scroll[tab] = Math.max(0, Math.min(maxScroll[tab], press.sc - dy)); });
+  addEventListener('pointerup', () => { if (grab) { const q = grab; grab = null; if (adBusy) return; if (q.moved) dropFolk(q); else tap(q.px, q.py); return; } if (press && !press.moved && press.h && !adBusy) press.h.fn(); press = null; });
+  addEventListener('pointercancel', () => { press = null; grab = null; });
   cv.addEventListener('wheel', e => { e.preventDefault(); scroll[tab] = Math.max(0, Math.min(maxScroll[tab], scroll[tab] + Math.sign(e.deltaY) * 28)); }, { passive: false });
   addEventListener('keydown', e => { if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat && ready && !adBusy && !modal && !cove && story < 0) { e.preventDefault(); SND.init(); const L = lay(); tap(...toUI(L, L.W.TX + (Math.random() * 30 - 15), L.W.TY + WORLD.geom(shown).B + 26)); } });
   addEventListener('contextmenu', e => e.preventDefault());

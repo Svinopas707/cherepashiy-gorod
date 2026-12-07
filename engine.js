@@ -176,12 +176,14 @@ const SND = (() => {
   try { const v = localStorage.getItem('turtle.snd'); on = v !== '0'; mus = v !== '2'; } catch (e) { }
   // фон: у каждого моря свой лад, шаг и громкость прибоя. Ноты: корень в Гц, ступени в полутонах
   const MOOD = [
-    { root: 261.6, sc: [0, 2, 4, 7, 9], step: 0.5, amb: 0.05 }, // лагуна: светлая пентатоника
-    { root: 293.7, sc: [0, 2, 4, 7, 9], step: 0.44, amb: 0.05 }, // рифы: то же, выше и живее
-    { root: 220, sc: [0, 3, 5, 7, 10], step: 0.72, amb: 0.04 }, // туман: минор, медленно
-    { root: 329.6, sc: [0, 2, 7, 9, 14], step: 0.62, amb: 0.045 }, // лёд: пустые квинты
-    { root: 196, sc: [0, 3, 5, 7, 10], step: 0.4, amb: 0.1 }, // шторм: низко, быстро, море громче
-    { root: 207.7, sc: [0, 2, 3, 7, 8], step: 0.8, amb: 0.04 }, // ночь: редкие ноты
+    // type и d: тембр и длина ноты; v: громкость; hi: вторая нота октавой выше на слабую долю; echo: эхо через столько секунд;
+    // bell: звон сверху; drum: глухой удар каждые столько шагов; pad: долгий тихий аккорд в начале фразы; bass: через сколько шагов бас
+    { root: 261.6, sc: [0, 2, 4, 7, 9], step: 0.5, amb: 0.05, type: 'sine', d: 1.4, v: 1.2, bass: 8 }, // лагуна: светлая пентатоника, мягкий щипок
+    { root: 293.7, sc: [0, 2, 4, 7, 9], step: 0.34, amb: 0.05, type: 'triangle', d: 0.5, v: 1.3, hi: 1, bass: 4 }, // рифы: быстро и коротко, как маримба
+    { root: 220, sc: [0, 3, 5, 7, 10], step: 0.78, amb: 0.035, type: 'sine', d: 3, v: 1.1, echo: 0.39, bass: 16, pad: 1 }, // туман: минор, медленно, с эхом
+    { root: 659.3, sc: [0, 2, 7, 9, 14], step: 0.6, amb: 0.04, type: 'sine', d: 2, v: 0.9, bell: 1, bass: 16 }, // лёд: высоко, пустые квинты, звон
+    { root: 146.8, sc: [0, 3, 5, 7, 10], step: 0.3, amb: 0.11, type: 'triangle', d: 0.6, v: 1.5, drum: 4, bass: 4 }, // шторм: низко, быстро, с ударами, море громче
+    { root: 207.7, sc: [0, 2, 3, 7, 8], step: 0.86, amb: 0.035, type: 'sine', d: 3.4, v: 1.1, pad: 1, echo: 0.43, bass: 16 }, // ночь: редкие долгие ноты над аккордом
   ];
   function ambient() { // прибой: закольцованный низкий шум, громкость дышит
     const F = Math.floor(ac.sampleRate * 0.3), n = ac.sampleRate * 4, gen = new Float32Array(n + F), b = ac.createBuffer(1, n, ac.sampleRate), ch = b.getChannelData(0); let l = 0;
@@ -237,8 +239,15 @@ const SND = (() => {
       if (!mNext || mNext < now - 0.5) mNext = now + 0.4;
       while (mNext < now + 0.25) {
         const s = mStep % 16, p = Math.floor(mStep / 32); if (s === 0) phrase = makePhrase(sea, p);
-        const d = phrase[s]; if (d != null) pluck(md.root * 2 ** ((md.sc[d % 5] + 12 * Math.floor(d / 5)) / 12), mNext, s % 4 ? 0.035 : 0.05);
-        if (s % 8 === 0) pluck(md.root / 2 * (s === 8 && p % 2 ? 1.4983 : 1), mNext, 0.06, 2.4);
+        const d = phrase[s], v = md.v || 1;
+        if (d != null) { const f = md.root * 2 ** ((md.sc[d % 5] + 12 * Math.floor(d / 5)) / 12), nv = (s % 4 ? 0.035 : 0.05) * v;
+          pluck(f, mNext, nv, md.d, md.type); if (md.hi && s % 2) pluck(f * 2, mNext + md.step * 0.5, nv * 0.45, md.d * 0.7, md.type);
+          if (md.echo) { pluck(f, mNext + md.echo, nv * 0.4, md.d, md.type); pluck(f, mNext + md.echo * 2, nv * 0.18, md.d, md.type); }
+          if (md.bell) pluck(f * 2.76, mNext, nv * 0.3, 0.5, 'sine'); }
+        const bs = md.root > 400 ? md.root / 4 : md.root / 2;
+        if (s % (md.bass || 8) === 0) pluck(bs * (s % 16 === 8 && p % 2 ? 1.4983 : 1), mNext, 0.06 * v, md.bass === 4 ? 0.9 : 2.4);
+        if (md.pad && s === 0) for (const k of [0, 2, 3]) pluck(bs * 2 * 2 ** (md.sc[k] / 12), mNext, 0.022 * v, md.step * 15, 'sine');
+        if (md.drum && s % md.drum === 0) noise(0.16, s % 16 === 0 ? 0.3 : 0.16, 110, Math.max(0, mNext - now));
         mNext += md.step * (s % 2 ? 0.94 : 1.06); mStep++;
       }
     },

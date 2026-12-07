@@ -418,16 +418,21 @@ const WORLD = (() => {
 
   // ---------- живность: всё считается от времени, без состояния ----------
   function lane(n, s, o, G) {
-    for (let i = 0; i < 6; i++) { const x = o.V.x + 12 + hash(n, i, s) * (o.V.w - 24), y = o.V.y + 16 + hash(n, i, s + 50) * (o.V.h - 32); if (((x - o.TX) / (G.A + 34)) ** 2 + ((y - o.TY) / (G.B + 40)) ** 2 > 1) return [x, y]; }
-    return [o.V.x + 16, o.V.y + 20];
+    // верхняя полоса занята цифрами, нижняя подсказкой: живность туда не ставим, иначе её не видно и не поймать
+    for (let i = 0; i < 14; i++) { const x = o.V.x + 14 + hash(n, i, s) * (o.V.w - 28), y = o.V.y + 30 + hash(n, i, s + 50) * (o.V.h - 58); if (((x - o.TX) / (G.A + 26)) ** 2 + ((y - o.TY) / (G.B + 30)) ** 2 > 1) return [x, y]; }
+    return [o.V.x + 18 + hash(n, 1, s) * 14, o.V.y + o.V.h - 34];
   }
   function creaturesUnder(t, o, G, pal) {
     const sid = pal.id;
-    for (let i = 0; i < 3; i++) { // косяки рыб
-      const P = 16 + i * 5, tt = t + i * 7.3, n = Math.floor(tt / P), u = (tt % P) / P, [x0, y0] = lane(n, 10 + i, o, G), dir = hash(n, i, 3) < 0.5 ? -1 : 1;
-      const x = x0 + dir * (u - 0.5) * 70, y = y0 + (0.5 - u) * 60; if (o.live) o.live.push([x, y, 15, 'f' + i + '_' + n, 'КОСЯК']); // живность можно тапать
-      g.fillStyle = `rgba(${pal.fish},${(0.6 * Math.min(1, Math.sin(Math.PI * u) * 3)).toFixed(2)})`;
-      for (let j = 0; j < 9; j++) { const fx = Math.round(x + (hash(j, i, n) - 0.5) * 30 + Math.sin(t * 2 + j) * 1.5), fy = Math.round(y + (hash(j, i, n + 9) - 0.5) * 16); g.fillRect(fx, fy, 3, 1); g.fillRect(fx - dir * 2 + 1, fy + (Math.floor(t * 6 + j) % 2 ? 1 : -1), 1, 1); }
+    for (let i = 0; i < 2; i++) { // косяки рыб
+      const P = 24 + i * 11, tt = t + i * 7.3, n = Math.floor(tt / P), u = (tt % P) / P, [x0, y0] = lane(n, 10 + i, o, G), dir = hash(n, i, 3) < 0.5 ? -1 : 1;
+      const x = x0 + dir * (u - 0.5) * 70, y = y0 + (0.5 - u) * 60; if (o.live && Math.sin(Math.PI * u) > 0.2 && ((x - o.TX) / (G.A + 14)) ** 2 + ((y - o.TY) / (G.B + 16)) ** 2 > 1) o.live.push([x, y, 15, 'f' + i + '_' + n, 'КОСЯК']); // живность можно тапать, пока она видна и не под черепахой
+      const took = o.got && o.got['f' + i + '_' + n], al = (took ? 0.3 : 1) * Math.min(1, Math.sin(Math.PI * u) * 3); // непойманный косяк светлый и с тенью, пойманный бледнеет
+      for (let j = 0; j < 12; j++) {
+        const fx = Math.round(x + (hash(j, i, n) - 0.5) * 30 + Math.sin(t * 2 + j) * 1.5), fy = Math.round(y + (hash(j, i, n + 9) - 0.5) * 16);
+        if (!took) { g.fillStyle = `rgba(10,36,56,${(al * 0.5).toFixed(2)})`; g.fillRect(fx, fy + 1, 4, 1); }
+        g.fillStyle = `rgba(${took ? pal.fish : '238,248,252'},${al.toFixed(2)})`; g.fillRect(fx, fy, 3, 1); g.fillRect(fx - dir * 2 + 1, fy + (Math.floor(t * 6 + j) % 2 ? 1 : -1), 1, 1);
+      }
     }
     if (sid === 'lagoon' || sid === 'reef') { // пара дельфинов
       const P = 27, n = Math.floor(t / P), u = t % P;
@@ -563,6 +568,7 @@ const WORLD = (() => {
     }
   }
 
+  const MAN_UP = {}; // на сколько точек поднять человека над водой для модели такой высоты (подбирается по кадру)
   // ---------- жители: ходят по кругу и по дорожкам ----------
   function walker(i, t, G) {
     const rx = G.pa * 0.3, ry = G.pb * 0.3;
@@ -582,10 +588,10 @@ const WORLD = (() => {
     wakes(t, pal, TX, TW, G); creaturesUnder(t, oo, G, pal); if (o.shore) beach(t, o);
     // на воде: плоты и причалы
     const ws = waterSlots(G), wat = [];
-    ws.raft.forEach((p, k) => { if (own(S, 'raft') >= REQ[k]) { const v = visual(S, 'raft'); wat.push({ m: bmodel('raft', v), x: TX + p[0], y: TW + p[1] + Math.round(Math.sin(t * 1.3 + k * 2)) + drop('raft' + k + v, t), foam: 1 }); } });
-    ws.pier.forEach((p, k) => { if (own(S, 'pier') >= REQ[k]) { const v = visual(S, 'pier'), m = bmodel('pier', v, p[0]); wat.push({ m, x: TX + p[0] * (G.A - 4 + Math.floor(m.sx / 2)), y: TW + p[1] + drop('pier' + k + v, t), back: 1 }); } });
+    ws.raft.forEach((p, k) => { if (own(S, 'raft') >= REQ[k]) { const v = visual(S, 'raft'); wat.push({ m: bmodel('raft', v), x: TX + p[0], y: TW + p[1] + Math.round(Math.sin(t * 1.3 + k * 2)) + drop('raft' + k + v, t), foam: 1, man: 3 + k, mx: k % 2 ? 3 : -3, my: 0 }); } });
+    ws.pier.forEach((p, k) => { if (own(S, 'pier') >= REQ[k]) { const v = visual(S, 'pier'), m = bmodel('pier', v, p[0]); wat.push({ m, x: TX + p[0] * (G.A - 4 + Math.floor(m.sx / 2)), y: TW + p[1] + drop('pier' + k + v, t), back: 1, man: 7 + k, mx: Math.sign(p[0]) * (Math.floor(m.sx / 2) - 3 - Math.round((Math.sin(t * 0.35 + k * 1.7) + 1) * (m.sx / 2 - 5) * 0.5)), my: 0 }); } });
     ws.breakw.forEach((p, k) => { if (own(S, 'breakw') >= reqOf('breakw', k)) { const v = visual(S, 'breakw'); wat.push({ m: bmodel('breakw', v), x: TX + p[0], y: TW + p[1] + drop('breakw' + k + v, t), foam: 1 }); } });
-    const dw = w => { if (w.foam) { g.fillStyle = `rgba(${pal.foam},0.6)`; g.fillRect(Math.round(w.x - w.m.sx / 2) + 1, Math.round(w.y + w.m.sy / 2), w.m.sx - 2, 1); } shd(w.m, w.x + 1, w.y + 2, 0.16); spr(w.m, w.x, w.y); lit.push(w); };
+    const dw = w => { if (w.foam) { g.fillStyle = `rgba(${pal.foam},0.6)`; g.fillRect(Math.round(w.x - w.m.sx / 2) + 1, Math.round(w.y + w.m.sy / 2), w.m.sx - 2, 1); } shd(w.m, w.x + 1, w.y + 2, 0.16); spr(w.m, w.x, w.y); lit.push(w); if (w.man != null) spr(person(w.man), w.x + w.mx, w.y + w.my - (MAN_UP[w.m.sz] ?? 2)); };
     for (const w of wat) if (w.back || w.y < TW) dw(w);
     if (tm.fl) { const ph = o.shore ? 1 : [0, 1, 2, 1][Math.floor(t * (o.cross ? 3.4 : 2.2)) % 4]; for (let i = 0; i < 4; i++) { const m = tm.fl[i][i < 2 ? ph : 2 - ph]; g.drawImage(m.img, TX - G.cx + m.px, TY - G.cy + m.py - (m.sz - 1)); } }
     g.drawImage(tm.img, TX - G.cx, TY - G.cy - (tm.sz - 1));
@@ -596,7 +602,14 @@ const WORLD = (() => {
     for (const [k, s, px, py] of DECOR[Math.min(3, o.size)]) put(k === 'p' ? pineT(s) : roundT(s), px, py);
     for (const [id, k, px, py] of slots(o.size)) if (own(S, id) >= reqOf(id, k)) { const v = visual(S, id); put(bmodel(id, v), px, py, drop(id + k + v + o.size, t) + ((o.bhop && o.bhop[id + k]) || 0), id, id + k); }
     const total = ECON.total(S), nW = Math.min(o.size * 7 + 2, 44, total ? 1 + Math.floor(total / 2) : 0), hop = Math.round((o.hop || 0) * 3);
-    for (let i = 0; i < nW; i++) { const [wx, wy] = walker(i, t, G); put(person(i), Math.round(wx), Math.round(wy), -(hop && (i % 2 ? hop : Math.max(0, hop - 1)))); }
+    for (let i = 0; i < nW; i++) { // жителя можно поднять (o.held) и отпустить (o.drops): тогда он идёт обратно на свою дорожку
+      let [wx, wy] = walker(i, t, G), dy = -(hop && (i % 2 ? hop : Math.max(0, hop - 1)));
+      const dr = o.drops && o.drops[i]; if (dr) { const u = Math.min(1, Math.max(0, (t - dr.t0 - 0.5) / 2)), e = u * u * (3 - 2 * u); wx = dr.x + (wx - dr.x) * e; wy = dr.y + (wy - dr.y) * e; if (u > 0 && u < 1) dy -= Math.floor(t * 8) % 2; }
+      if (o.held && o.held.i === i) { wx = o.held.x - TX; wy = o.held.y - base + 4; dy = -6 - (Math.floor(t * 6) % 2); }
+      if (o.folk) o.folk.push([TX + Math.round(wx), base + Math.round(wy), i]);
+      put(person(i), Math.round(wx), Math.round(wy), dy);
+    }
+    if (o.folk) o.folk.c = [TX, base, G.pa, G.pb];
     objs.sort((a, b) => a.y - b.y);
     for (const ob of objs) shd(ob.m, ob.x, ob.y, 0.28);
     for (const ob of objs) { spr(ob.m, ob.x, ob.y + ob.dy); if (ob.m.glow) lit.push(ob); if (ob.key && o.hitB) o.hitB.push([ob.x, ob.y - ob.m.sz / 2, Math.max(5, (ob.m.sx + ob.m.sy) / 4 + 1), ob.key, ob.id, ob.m.sz]); }

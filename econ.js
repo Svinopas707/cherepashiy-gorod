@@ -25,21 +25,23 @@
     { id: 'market', name: 'РЫНОК', base: 550000, prod: 2200 },
     { id: 'lighthouse', name: 'МАЯК', base: 5000000, prod: 12000 },
     { id: 'orchard', name: 'САД', base: 48000000, prod: 65000 },
-    { id: 'pilot', name: 'ЛОЦМАНСКАЯ БАШНЯ', base: 2e7, prod: 1.1e4, sea: 1 },
-    { id: 'bath', name: 'БАНЯ', base: 2.1e12, prod: 4.7e7, from: 2 },
-    { id: 'school', name: 'ШКОЛА', base: 2.6e14, prod: 7.7e8, from: 3 },
-    { id: 'stove', name: 'ПЕЧЬ', base: 3.5e13, prod: 1.6e8, sea: 3 },
-    { id: 'breakw', name: 'ВОЛНОРЕЗ', base: 7.8e15, prod: 4.8e9, sea: 4 },
-    { id: 'shipyard', name: 'ВЕРФЬ', base: 5.8e16, prod: 2.3e10, from: 4 },
-    { id: 'lamp', name: 'ФОНАРЬ', base: 2.3e18, prod: 1.8e11, sea: 5 },
+    { id: 'pilot', name: 'ЛОЦМАНСКАЯ БАШНЯ', base: 430000000, prod: 120000, sea: 1 },
+    { id: 'bath', name: 'БАНЯ', base: 5200000000000, prod: 110000000, from: 2 },
+    { id: 'school', name: 'ШКОЛА', base: 2000000000000000, prod: 5900000000, from: 3 },
+    { id: 'stove', name: 'ПЕЧЬ', base: 270000000000000, prod: 1250000000, sea: 3 },
+    { id: 'breakw', name: 'ВОЛНОРЕЗ', base: 200000000000000000, prod: 120000000000, sea: 4 },
+    { id: 'shipyard', name: 'ВЕРФЬ', base: 1500000000000000000, prod: 580000000000, from: 4 },
+    { id: 'lamp', name: 'ФОНАРЬ', base: 160000000000000000000, prod: 13000000000000, sea: 5 },
   ];
-  BUILD.push({ id: 'observatory', name: 'ОБСЕРВАТОРИЯ', base: 1.7e19, prod: 8.6e11, from: 5 });
+  BUILD.push({ id: 'observatory', name: 'ОБСЕРВАТОРИЯ', base: 1.2e+21, prod: 61000000000000, from: 5 });
   const B = Object.fromEntries(BUILD.map(b => [b.id, b]));
   const GROW = 1.15;
   const cap = v => (Number.isFinite(v) ? v : Number.MAX_VALUE);
   // постройка от беды не дороже FIX_SEC секунд дохода, с которым игрок приплыл в море: кто рос дешёвыми домами, не упирается в стену
   const FIX_SEC = 150, FIXER = { pilot: 1, stove: 1, breakw: 1, lamp: 1 };
-  function costS(S, id, owned, k = 1) { const fb = S && S.fb && S.fb[id]; if (!fb || fb >= B[id].base) return cost(id, owned, k); let s = 0; for (let i = 0; i < k; i++) s += Math.ceil(fb * Math.pow(GROW, owned + i)); return cap(s); }
+  // туман: маяки, поставленные уже в тумане, не дешевле S.fq (REL_SEC секунд дохода на входе), иначе старые дешёвые маяки снимают беду за секунды
+  const REL_SEC = 12;
+  function costS(S, id, owned, k = 1) { const sea = S && SEAS[S.sea]; if (sea && sea.rel && sea.fix === id && S.fq > 0) { let s = 0; for (let i = 0; i < k; i++) s += Math.max(Math.ceil(B[id].base * Math.pow(GROW, owned + i)), Math.ceil(S.fq * Math.pow(GROW, Math.max(0, owned - (S.fx0 || 0)) + i))); return cap(s); } const fb = S && S.fb && S.fb[id]; if (!fb || fb >= B[id].base) return cost(id, owned, k); let s = 0; for (let i = 0; i < k; i++) s += Math.ceil(fb * Math.pow(GROW, owned + i)); return cap(s); }
   function cost(id, owned, k = 1) { let s = 0; for (let i = 0; i < k; i++) s += Math.ceil(B[id].base * Math.pow(GROW, owned + i)); return cap(s); }
 
   // пороги: набрал столько штук вида, можно купить ×2 к нему
@@ -48,10 +50,10 @@
   const tierCost = (id, i) => B[id].base * TIER_K[i];
 
   // рост черепахи: общее число построек для размеров 1…8
-  const SIZES = [0, 66, 139, 531, 602, 725, 1050, 1389];
+  const SIZES = [0, 70, 235, 720, 980, 1080, 1950, 2650]; // подобрано по игроку, который скупает всё подряд (sim.mjs --greedy): он растёт быстрее всех
   const SIZE_MUL = 1.5;
-  // каждой следующей черепахе для роста нужно больше построек: так пути становятся длиннее
-  const TUNE = { pearlFree: true, f: [1, 1.995, 2.592, 2.898, 3.157, 3.284], step: 0.1 }; // во сколько раз больше построек на пути 1, 2, 3…; дальше по step за путь
+  // каждой следующей черепахе для роста нужно больше построек: иначе с яйцами и наследием путь пролетал бы за 10 минут. Первый путь у игрока, который скупает всё подряд, около 70 минут, дальше 45 и около 40; время растёт от f очень круто, поэтому f взяты с запасом вниз
+  const TUNE = { pearlFree: true, f: [1, 1.5, 1.78, 1.9, 1.97, 2], step: 0.03 }; // во сколько раз больше построек на пути 1, 2, 3…; дальше по step за путь
   const pathK = p => (p < TUNE.f.length ? TUNE.f[p] : TUNE.f[TUNE.f.length - 1] + TUNE.step * (p - TUNE.f.length + 1));
   const sizesOf = S => { const k = pathK((S && S.m && S.m.paths) || 0); return SIZES.map(x => Math.round(x * k)); };
   function sizeOf(total, S) { const Z = sizesOf(S); let s = 1; for (let i = 1; i < Z.length; i++) if (total >= Z[i]) s = i + 1; return s; }
@@ -66,7 +68,7 @@
   const SEAS = [
     { id: 'lagoon', name: 'ТЁПЛАЯ ЛАГУНА', size: 1, cross: 0 },
     { id: 'reef', name: 'РИФЫ', size: 3, cross: 45, k: 0.5, fix: 'pilot', need: 8, bad: 'МЕЛЬ', why: 'МЕЛЬ РЕЖЕТ ДОХОД ВДВОЕ. СТАВЬ ЛОЦМАНСКИЕ БАШНИ' },
-    { id: 'fog', name: 'ТУМАННОЕ МОРЕ', size: 4, cross: 60, k: 0.4, fix: 'lighthouse', need: 14, bad: 'ТУМАН', why: 'ЛОДКИ ТЕРЯЮТСЯ В ТУМАНЕ. НУЖНО БОЛЬШЕ МАЯКОВ' },
+    { id: 'fog', name: 'ТУМАННОЕ МОРЕ', size: 4, cross: 60, k: 0.4, fix: 'lighthouse', need: 12, rel: true, bad: 'ТУМАН', why: 'ЛОДКИ ТЕРЯЮТСЯ В ТУМАНЕ. СТАВЬ НОВЫЕ МАЯКИ' },
     { id: 'ice', name: 'ЛЕДЯНОЕ МОРЕ', size: 5, cross: 90, k: 0.35, fix: 'stove', need: 10, bad: 'ХОЛОД', why: 'ДОМА МЁРЗНУТ. СТАВЬ ПЕЧИ' },
     { id: 'storm', name: 'ШТОРМОВОЕ МОРЕ', size: 6, cross: 120, k: 0.3, fix: 'breakw', need: 12, bad: 'ШТОРМ', why: 'ВЕТЕР ТРЕПЛЕТ ГОРОД. СТАВЬ ВОЛНОРЕЗЫ' },
     { id: 'night', name: 'НОЧНОЕ МОРЕ', size: 7, cross: 150, k: 0.25, fix: 'lamp', need: 15, bad: 'ТЬМА', why: 'ЗДЕСЬ ВСЕГДА НОЧЬ. СТАВЬ ФОНАРИ' },
@@ -76,8 +78,8 @@
   // беда текущего моря: { bad, why, fix, have, need, mul } или null. В пути беды нет.
   function trouble(S) {
     const sea = SEAS[S.sea]; if (!sea || !sea.fix || S.cross > 0) return null;
-    const need = needOf(S, sea), have = Math.min(need, own(S, sea.fix)), left = 1 - have / need;
-    return { bad: sea.bad, why: sea.why, fix: sea.fix, have, need, mul: 1 - (1 - sea.k) * left };
+    const need = needOf(S, sea), have = Math.min(need, Math.max(0, own(S, sea.fix) - (sea.rel ? S.fx0 || 0 : 0))), left = 1 - have / need;
+    return { bad: sea.bad, why: sea.why, fix: sea.fix, rel: !!sea.rel, have, need, mul: 1 - (1 - sea.k) * left };
   }
   const nextSea = S => SEAS[S.sea + 1] || null;
   const sizeOk = S => { const n = nextSea(S); return !!n && !(S.cross > 0) && S.size >= n.size; }; // доросла ли до следующего моря
@@ -90,7 +92,7 @@
   // разгон: серия быстрых тапов усиливает тап, без тапов остывает
   const HEAT = { add: 0.03, cool: 0.06, mul: 0.5 };
   function heatTap(S) { S.heat = Math.min(1, (S.heat || 0) + HEAT.add); }
-  function tick(S, dt) { if (!(dt > 0)) return false; if (S.boost > 0) S.boost = Math.max(0, S.boost - dt); if (S.heat > 0) S.heat = Math.max(0, S.heat - HEAT.cool * dt); if (!(S.cross > 0)) return false; S.cross -= dt; if (S.cross > 0) return false; S.cross = 0; S.sea = Math.min(SEAS.length - 1, S.sea + 1); { const fx = SEAS[S.sea].fix; if (FIXER[fx]) { const v = perSec(S) / (S.boost > 0 ? GUEST.mul : 1) * FIX_SEC; if (!S.fb) S.fb = {}; if (v > 0 && v < B[fx].base) S.fb[fx] = Math.max(1, v); else delete S.fb[fx]; } } return true; }
+  function tick(S, dt) { if (!(dt > 0)) return false; if (S.boost > 0) S.boost = Math.max(0, S.boost - dt); if (S.heat > 0) S.heat = Math.max(0, S.heat - HEAT.cool * dt); if (!(S.cross > 0)) return false; S.cross -= dt; if (S.cross > 0) return false; S.cross = 0; S.sea = Math.min(SEAS.length - 1, S.sea + 1); S.fx0 = SEAS[S.sea].rel ? own(S, SEAS[S.sea].fix) : 0; S.fq = SEAS[S.sea].rel ? perSec(S) / (S.boost > 0 ? GUEST.mul : 1) * REL_SEC : 0; { const fx = SEAS[S.sea].fix; if (FIXER[fx]) { const v = perSec(S) / (S.boost > 0 ? GUEST.mul : 1) * FIX_SEC; if (!S.fb) S.fb = {}; if (v > 0 && v < B[fx].base) S.fb[fx] = Math.max(1, v); else delete S.fb[fx]; } } return true; }
 
   // золотой гость: поймал, и весь доход ×7 на полминуты
   const GUEST = { mul: 7, time: 30 };
@@ -140,7 +142,7 @@
   const COVE_MUL = 0.05; // каждая черепаха в Бухте
   const metaMul = S => (1 + S.m.eggsAll * eggPower(S)) * (1 + COVE_MUL * S.m.cove.length) * Math.pow(1.25, leg(S, 'kladka')) * (1 + ACH_MUL * achCount(S));
   // яйца за путь: от ракушек пути со спадом (степень 0,4)
-  function eggsFor(S) { return Math.max(10, Math.floor(5 * Math.pow(Math.max(0, S.run) / 1e17, 0.4) * (breedOf(S).eggs || 1))); }
+  function eggsFor(S) { return Math.max(10, Math.floor(5 * Math.pow(Math.max(0, S.run) / 1.5e18, 0.4) * (breedOf(S).eggs || 1))); }
   function layEggs(S) {
     if (!atShore(S) || S.laid) return 0; const n = eggsFor(S);
     S.m.eggs += n; S.m.eggsAll += n; S.m.paths++; S.m.cove.push({ b: breedOf(S).id, t: Math.round(S.pt), n: total(S) }); if (S.m.cove.length > COVE_MAX) S.m.cove.shift(); S.laid = 1; for (const x of MASTERS) if (x.ach && masLvl(S, x.id)) masUp(S, x); return n;
@@ -248,30 +250,30 @@
     { id: 'techenija', name: 'КАРТА ТЕЧЕНИЙ', cost: 20000000, need: S => S.size >= 3, needText: 'ЧЕРЕПАХА 3 РАЗМЕРА', eff: { all: 2 }, d: 'ВЕСЬ ДОХОД ×2' },
     { id: 'mozoli', name: 'МОЗОЛИ', cost: 2e6, need: S => S.taps >= 1000, needText: '1000 ТАПОВ', eff: { tapPct: 0.03 }, d: 'ТАП: ЕЩЁ +3% ДОХОДА В СЕКУНДУ' },
     // рифы
-    { id: 'locija', name: 'ЛОЦИЯ', cost: 1e8, need: S => own(S, 'pilot') >= 3, needText: '3 ЛОЦМАНСКИЕ БАШНИ', eff: { all: 1.5 }, d: 'ВЕСЬ ДОХОД ×1,5' },
-    { id: 'busy', name: 'КОРАЛЛОВЫЕ БУСЫ', cost: 2.5e8, need: S => S.sea >= 1 && own(S, 'market') >= 25, needText: 'РИФЫ И 25 РЫНКОВ', eff: { mul: { market: 3 } }, d: 'РЫНКИ ×3' },
+    { id: 'locija', name: 'ЛОЦИЯ', cost: 2100000000, need: S => own(S, 'pilot') >= 3, needText: '3 ЛОЦМАНСКИЕ БАШНИ', eff: { all: 1.5 }, d: 'ВЕСЬ ДОХОД ×1,5' },
+    { id: 'busy', name: 'КОРАЛЛОВЫЕ БУСЫ', cost: 5400000000, need: S => S.sea >= 1 && own(S, 'market') >= 25, needText: 'РИФЫ И 25 РЫНКОВ', eff: { mul: { market: 3 } }, d: 'РЫНКИ ×3' },
     // туман
-    { id: 'rog', name: 'ТУМАННЫЙ РОГ', cost: 8.5e11, need: S => S.sea >= 2 && own(S, 'lighthouse') >= 8, needText: 'ТУМАННОЕ МОРЕ И 8 МАЯКОВ', eff: { mul: { lighthouse: 3 } }, d: 'МАЯКИ ×3' },
-    { id: 'kompas', name: 'КОМПАС', cost: 2.8e12, need: S => S.sea >= 2 && own(S, 'pilot') >= 15, needText: 'ТУМАННОЕ МОРЕ И 15 БАШЕН', eff: { all: 1.5 }, d: 'ВЕСЬ ДОХОД ×1,5' },
-    { id: 'ritm', name: 'РИТМ', cost: 1.8e12, need: S => S.taps >= 4000, needText: '4000 ТАПОВ', eff: { tapPct: 0.04 }, d: 'ТАП: ЕЩЁ +4% ДОХОДА В СЕКУНДУ' },
+    { id: 'rog', name: 'ТУМАННЫЙ РОГ', cost: 2100000000000, need: S => S.sea >= 2 && own(S, 'lighthouse') >= 8, needText: 'ТУМАННОЕ МОРЕ И 8 МАЯКОВ', eff: { mul: { lighthouse: 3 } }, d: 'МАЯКИ ×3' },
+    { id: 'kompas', name: 'КОМПАС', cost: 6900000000000, need: S => S.sea >= 2 && own(S, 'pilot') >= 15, needText: 'ТУМАННОЕ МОРЕ И 15 БАШЕН', eff: { all: 1.5 }, d: 'ВЕСЬ ДОХОД ×1,5' },
+    { id: 'ritm', name: 'РИТМ', cost: 4300000000000, need: S => S.taps >= 4000, needText: '4000 ТАПОВ', eff: { tapPct: 0.04 }, d: 'ТАП: ЕЩЁ +4% ДОХОДА В СЕКУНДУ' },
     // лёд
-    { id: 'venik', name: 'БЕРЁЗОВЫЕ ВЕНИКИ', cost: 1.1e12, need: S => S.sea >= 2 && own(S, 'orchard') >= 10, needText: 'ТУМАННОЕ МОРЕ И 10 САДОВ', eff: { unlock: 'bath' }, d: 'НОВОЕ: БАНИ' },
-    { id: 'bukvar', name: 'БУКВАРЬ', cost: 1.8e14, need: S => S.sea >= 3 && own(S, 'bath') >= 5, needText: 'ЛЕДЯНОЕ МОРЕ И 5 БАНЬ', eff: { unlock: 'school' }, d: 'НОВОЕ: ШКОЛЫ' },
-    { id: 'stapel', name: 'СТАПЕЛЬ', cost: 3.9e16, need: S => S.sea >= 4 && own(S, 'pier') >= 40, needText: 'ШТОРМОВОЕ МОРЕ И 40 ПРИЧАЛОВ', eff: { unlock: 'shipyard' }, d: 'НОВОЕ: ВЕРФИ' },
-    { id: 'teleskop', name: 'ТЕЛЕСКОП', cost: 1.1e19, need: S => S.sea >= 5 && own(S, 'school') >= 10, needText: 'НОЧНОЕ МОРЕ И 10 ШКОЛ', eff: { unlock: 'observatory' }, d: 'НОВОЕ: ОБСЕРВАТОРИИ' },
-    { id: 'tulupy', name: 'ТУЛУПЫ', cost: 2.2e14, need: S => own(S, 'stove') >= 3, needText: '3 ПЕЧИ', eff: { all: 1.5 }, d: 'ВЕСЬ ДОХОД ×1,5' },
-    { id: 'prorub', name: 'ПРОРУБЬ', cost: 5.2e14, need: S => S.sea >= 3 && own(S, 'raft') >= 60, needText: 'ЛЕДЯНОЕ МОРЕ И 60 ПЛОТОВ', eff: { mul: { raft: 5, pier: 3 } }, d: 'ПЛОТЫ ×5, ПРИЧАЛЫ ×3' },
+    { id: 'venik', name: 'БЕРЁЗОВЫЕ ВЕНИКИ', cost: 2600000000000, need: S => S.sea >= 2 && own(S, 'orchard') >= 10, needText: 'ТУМАННОЕ МОРЕ И 10 САДОВ', eff: { unlock: 'bath' }, d: 'НОВОЕ: БАНИ' },
+    { id: 'bukvar', name: 'БУКВАРЬ', cost: 1350000000000000, need: S => S.sea >= 3 && own(S, 'bath') >= 5, needText: 'ЛЕДЯНОЕ МОРЕ И 5 БАНЬ', eff: { unlock: 'school' }, d: 'НОВОЕ: ШКОЛЫ' },
+    { id: 'stapel', name: 'СТАПЕЛЬ', cost: 1000000000000000000, need: S => S.sea >= 4 && own(S, 'pier') >= 40, needText: 'ШТОРМОВОЕ МОРЕ И 40 ПРИЧАЛОВ', eff: { unlock: 'shipyard' }, d: 'НОВОЕ: ВЕРФИ' },
+    { id: 'teleskop', name: 'ТЕЛЕСКОП', cost: 790000000000000000000, need: S => S.sea >= 5 && own(S, 'school') >= 10, needText: 'НОЧНОЕ МОРЕ И 10 ШКОЛ', eff: { unlock: 'observatory' }, d: 'НОВОЕ: ОБСЕРВАТОРИИ' },
+    { id: 'tulupy', name: 'ТУЛУПЫ', cost: 1700000000000000, need: S => own(S, 'stove') >= 3, needText: '3 ПЕЧИ', eff: { all: 1.5 }, d: 'ВЕСЬ ДОХОД ×1,5' },
+    { id: 'prorub', name: 'ПРОРУБЬ', cost: 4000000000000000, need: S => S.sea >= 3 && own(S, 'raft') >= 60, needText: 'ЛЕДЯНОЕ МОРЕ И 60 ПЛОТОВ', eff: { mul: { raft: 5, pier: 3 } }, d: 'ПЛОТЫ ×5, ПРИЧАЛЫ ×3' },
     // шторм
-    { id: 'jakorja', name: 'ЯКОРЯ', cost: 4.9e16, need: S => own(S, 'breakw') >= 3, needText: '3 ВОЛНОРЕЗА', eff: { all: 1.5 }, d: 'ВЕСЬ ДОХОД ×1,5' },
-    { id: 'parusa', name: 'ШТОРМОВЫЕ ПАРУСА', cost: 1.2e17, need: S => S.sea >= 4 && own(S, 'stove') >= 20, needText: 'ШТОРМОВОЕ МОРЕ И 20 ПЕЧЕЙ', eff: { mul: { stove: 3 } }, d: 'ПЕЧИ ×3' },
+    { id: 'jakorja', name: 'ЯКОРЯ', cost: 1300000000000000000, need: S => own(S, 'breakw') >= 3, needText: '3 ВОЛНОРЕЗА', eff: { all: 1.5 }, d: 'ВЕСЬ ДОХОД ×1,5' },
+    { id: 'parusa', name: 'ШТОРМОВЫЕ ПАРУСА', cost: 3000000000000000000, need: S => S.sea >= 4 && own(S, 'stove') >= 20, needText: 'ШТОРМОВОЕ МОРЕ И 20 ПЕЧЕЙ', eff: { mul: { stove: 3 } }, d: 'ПЕЧИ ×3' },
     // ночь
-    { id: 'svetljaki', name: 'СВЕТЛЯЧКИ', cost: 1.4e19, need: S => own(S, 'lamp') >= 3, needText: '3 ФОНАРЯ', eff: { all: 2 }, d: 'ВЕСЬ ДОХОД ×2' },
-    { id: 'zvezdy', name: 'ЗВЁЗДНАЯ КАРТА', cost: 8.5e19, need: S => own(S, 'lamp') >= 15, needText: '15 ФОНАРЕЙ', eff: { all: 2 }, d: 'ВЕСЬ ДОХОД ×2' },
+    { id: 'svetljaki', name: 'СВЕТЛЯЧКИ', cost: 990000000000000000000, need: S => own(S, 'lamp') >= 3, needText: '3 ФОНАРЯ', eff: { all: 2 }, d: 'ВЕСЬ ДОХОД ×2' },
+    { id: 'zvezdy', name: 'ЗВЁЗДНАЯ КАРТА', cost: 6e+21, need: S => own(S, 'lamp') >= 15, needText: '15 ФОНАРЕЙ', eff: { all: 2 }, d: 'ВЕСЬ ДОХОД ×2' },
   ];
   const D = Object.fromEntries(DISC.map(d => [d.id, d]));
 
   // ---------- состояние ----------
-  const newState = () => ({ v: 1, shells: 0, earned: 0, taps: 0, own: {}, tiers: {}, disc: {}, tre: {}, boost: 0, size: 1, sea: 0, cross: 0, fb: {}, t: 0, ts: 0, run: 0, pt: 0, laid: 0, m: meta0() });
+  const newState = () => ({ v: 1, shells: 0, earned: 0, taps: 0, own: {}, tiers: {}, disc: {}, tre: {}, boost: 0, size: 1, sea: 0, cross: 0, fb: {}, fx0: 0, fq: 0, t: 0, ts: 0, run: 0, pt: 0, laid: 0, m: meta0() });
   function allMul(S) {
     if (atShore(S)) return 0; // на Берегу город отдыхает
     let m = Math.pow(SIZE_MUL, S.size - 1) * Math.pow(SEA_MUL, S.sea) * metaMul(S);
@@ -328,6 +330,8 @@
     S.sea = num(o.sea) ? Math.min(SEAS.length - 1, Math.floor(o.sea)) : 0; // старые сохранения без морей
     S.cross = num(o.cross) && S.sea < SEAS.length - 1 ? Math.min(SEAS[S.sea + 1].cross, o.cross) : 0;
     for (const [k, v] of Object.entries(src(o.fb))) if (FIXER[k] && num(v) && v > 0 && v < B[k].base) S.fb[k] = v;
+    S.fx0 = num(o.fx0) && SEAS[S.sea].rel ? Math.min(Math.floor(o.fx0), own(S, SEAS[S.sea].fix)) : 0;
+    S.fq = num(o.fq) && SEAS[S.sea].rel ? o.fq : 0;
     S.run = num(o.run) ? o.run : S.earned; S.pt = num(o.pt) ? o.pt : S.t; S.laid = o.laid && atShore(S) ? 1 : 0; // старые сохранения без Берега
     const m = src(o.m), int = v => (num(v) ? Math.floor(v) : 0);
     S.m.eggs = int(m.eggs); S.m.eggsAll = Math.max(int(m.eggsAll), S.m.eggs); S.m.paths = int(m.paths); S.m.breed = BR[m.breed] ? m.breed : 'green';
