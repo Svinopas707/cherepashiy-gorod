@@ -108,7 +108,7 @@
   function findTreasure(S) { const x = TREASURES[S.sea]; if (!x || S.tre[x.id]) return null; S.tre[x.id] = 1; reward(S, PEARL.tre); return x; }
 
   // ---------- Берег: яйца, наследие, породы, Бухта (всё это переживает новый путь, лежит в S.m) ----------
-  const meta0 = () => ({ eggs: 0, eggsAll: 0, paths: 0, leg: {}, breed: 'green', cove: [], ach: {}, mas: {}, cnt: { guest: 0, chest: 0 }, day: { k: 0, t: {}, got: {} }, streak: 0, pearl: 0, bank: 0, skins: {}, skin: '', towns: {}, town: '', noads: 0 });
+  const meta0 = () => ({ eggs: 0, eggsAll: 0, paths: 0, leg: {}, breed: 'green', cove: [], ach: {}, mas: {}, cnt: { guest: 0, chest: 0 }, day: { k: 0, t: {}, got: {} }, streak: 0, pearl: 0, bank: 0, skins: {}, skin: '', towns: {}, town: '', noads: 0, weeks: 0, mon: 0 });
   // узлы наследия: max уровней, цена c * g^уровень яиц
   const LEGACY = [
     { id: 'kladka', name: 'БОЛЬШАЯ КЛАДКА', d: 'ВЕСЬ ДОХОД +25%', max: 10, c: 3, g: 1.5 },
@@ -140,7 +140,7 @@
   const ancient = S => treasures(S) + new Set(S.m.cove.map(c => c.b)).size;
   const eggPower = S => 0.02 + 0.005 * ancient(S); // доля дохода за каждое яйцо, отложенное за всё время
   const COVE_MUL = 0.05; // каждая черепаха в Бухте
-  const metaMul = S => (1 + S.m.eggsAll * eggPower(S)) * (1 + COVE_MUL * S.m.cove.length) * Math.pow(1.25, leg(S, 'kladka')) * (1 + ACH_MUL * achCount(S));
+  const metaMul = S => (1 + S.m.eggsAll * eggPower(S)) * (1 + COVE_MUL * S.m.cove.length) * Math.pow(1.25, leg(S, 'kladka')) * (1 + ACH_MUL * achCount(S)) * (1 + MON_MUL[S.m.mon || 0]);
   // яйца за путь: от ракушек пути со спадом (степень 0,4)
   function eggsFor(S) { return Math.max(10, Math.floor(5 * Math.pow(Math.max(0, S.run) / 1.5e18, 0.4) * (breedOf(S).eggs || 1))); }
   function layEggs(S) {
@@ -202,7 +202,25 @@
   ];
   const dayTasks = k => { const skip = [k % TASKS.length, (k * 3 + 2) % TASKS.length]; if (skip[0] === skip[1]) skip[1] = (skip[1] + 1) % TASKS.length; return TASKS.filter((_, i) => !skip.includes(i)); };
   // новый день: новые задания; дни подряд считаются, пропуск обнуляет
-  function dayRoll(S, k) { const d = S.m.day; if (!(k > d.k)) return false; S.m.streak = k === d.k + 1 ? S.m.streak + 1 : 1; S.m.day = { k, t: {}, got: {} }; reward(S, Math.min(PEARL.streakMax, S.m.streak)); return true; }
+  // подарок за дни подряд: шесть дней жемчуг и доход по нарастающей, на седьмой награда недели.
+  // Награды недели идут по списку и остаются навсегда: постройка в центре панциря, панцири и облики города, которых нет в лавке.
+  // Пропуск дня начинает неделю с первого дня, но уже полученное не отбирает и очередь наград не сбрасывает.
+  const STREAK = [{ pearl: 1, min: 5 }, { pearl: 2, min: 10 }, { pearl: 3, min: 20 }, { pearl: 4, min: 30 }, { pearl: 5, min: 60 }, { pearl: 5, min: 120 }, { pearl: 8, min: 60, week: 1 }];
+  const WEEK_GIFTS = [
+    { t: 'mon', lv: 1, name: 'ФОНТАН', d: 'ВСТАЛ ВМЕСТО КОЛОДЦА. ВЕСЬ ДОХОД +5%' },
+    { t: 'skin', id: 'sunset', name: 'ЗАКАТНЫЙ ПАНЦИРЬ', d: 'ТАКОГО НЕТ В ЛАВКЕ. НАДЕНЬ ЕГО ТАМ' },
+    { t: 'town', id: 'sea', name: 'БИРЮЗОВЫЙ ГОРОД', d: 'ТАКОГО НЕТ В ЛАВКЕ. НАДЕНЬ ЕГО ТАМ' },
+    { t: 'mon', lv: 2, name: 'СТАТУЯ ЧЕРЕПАХИ', d: 'ВСТАЛА ВМЕСТО ФОНТАНА. ВЕСЬ ДОХОД +10%' },
+    { t: 'skin', id: 'emerald', name: 'ИЗУМРУДНЫЙ ПАНЦИРЬ', d: 'ТАКОГО НЕТ В ЛАВКЕ. НАДЕНЬ ЕГО ТАМ' },
+    { t: 'town', id: 'gilt', name: 'ЗОЛОТОЙ ГОРОД', d: 'ТАКОГО НЕТ В ЛАВКЕ. НАДЕНЬ ЕГО ТАМ' },
+    { t: 'mon', lv: 3, name: 'ЗОЛОТАЯ ЧЕРЕПАХА', d: 'СТАТУЯ СТАЛА ЗОЛОТОЙ. ВЕСЬ ДОХОД +15%' },
+  ];
+  const MON_MUL = [0, 0.05, 0.1, 0.15], WEEK_PEARL = 7; // когда награды кончились, седьмой день даёт ещё жемчуг
+  const streakAt = n => STREAK[(Math.max(1, n) - 1) % STREAK.length];
+  const weekGift = S => WEEK_GIFTS[S.m.weeks] || null; // что ждёт на ближайший седьмой день
+  function giveWeek(S) { const w = weekGift(S); if (!w) { reward(S, WEEK_PEARL); return null; } S.m.weeks++; if (w.t === 'mon') S.m.mon = Math.max(S.m.mon, w.lv); else if (w.t === 'skin') S.m.skins[w.id] = 1; else S.m.towns[w.id] = 1; return w; }
+  // возвращает подарок дня { n, pearl, min, shells, week, gift } или false, если день тот же
+  function dayRoll(S, k) { const d = S.m.day; if (!(k > d.k)) return false; S.m.streak = k === d.k + 1 ? S.m.streak + 1 : 1; S.m.day = { k, t: {}, got: {} }; const r = streakAt(S.m.streak), sh = atShore(S) ? 0 : cap(Math.max(100, perSec(S) / (S.boost > 0 ? GUEST.mul : 1) * r.min * 60)); gain(S, sh); reward(S, r.pearl); const gift = r.week ? giveWeek(S) : null; return { n: S.m.streak, pearl: r.pearl, min: r.min, shells: sh, week: !!r.week, gift }; }
   const tasksOf = S => (S.m.day.k ? dayTasks(S.m.day.k) : []).map(x => { const have = Math.min(x.need, S.m.day.t[x.id] || 0); return { id: x.id, text: x.text, have, need: x.need, done: have >= x.need, got: !!S.m.day.got[x.id] }; });
   // что-то случилось: тап, постройка, сундук, гость, улучшение
   function note(S, id, n = 1) { if (id in S.m.cnt) S.m.cnt[id] += n; if (S.m.day.k) S.m.day.t[id] = (S.m.day.t[id] || 0) + n; }
@@ -223,10 +241,10 @@
   function grant(S, id) { const p = PACKS.find(x => x.id === id); if (!p) return false; if (p.n) S.m.pearl += p.n; else S.m.noads = 1; return true; }
   const AD_CHEST = 300, adChestPrize = S => Math.max(200, perSec(S) / (S.boost > 0 ? GUEST.mul : 1) * AD_CHEST); // сундук за видео: пять минут дохода
   // скины панциря: только вид, на доход не влияют
-  const SKINS = [{ id: 'coral', name: 'КОРАЛЛОВЫЙ ПАНЦИРЬ', cost: 20 }, { id: 'night', name: 'НОЧНОЙ ПАНЦИРЬ', cost: 30 }, { id: 'pearl', name: 'ЖЕМЧУЖНЫЙ ПАНЦИРЬ', cost: 45 }];
-  const TOWNS = [{ id: 'white', name: 'БЕЛЫЙ ГОРОД', cost: 25 }, { id: 'tile', name: 'ЧЕРЕПИЧНЫЙ ГОРОД', cost: 25 }, { id: 'fest', name: 'ПРАЗДНИЧНЫЙ ГОРОД', cost: 40 }]; // облик домов, только вид
-  function setTown(S, id) { if (!id) { S.m.town = ''; return true; } const k = TOWNS.find(x => x.id === id); if (!k) return false; if (!S.m.towns[id]) { if (S.m.pearl < k.cost) return false; S.m.pearl -= k.cost; S.m.towns[id] = 1; } S.m.town = id; return true; }
-  function setSkin(S, id) { if (!id) { S.m.skin = ''; return true; } const k = SKINS.find(x => x.id === id); if (!k) return false; if (!S.m.skins[id]) { if (S.m.pearl < k.cost) return false; S.m.pearl -= k.cost; S.m.skins[id] = 1; } S.m.skin = id; return true; }
+  const SKINS = [{ id: 'coral', name: 'КОРАЛЛОВЫЙ ПАНЦИРЬ', cost: 20 }, { id: 'night', name: 'НОЧНОЙ ПАНЦИРЬ', cost: 30 }, { id: 'pearl', name: 'ЖЕМЧУЖНЫЙ ПАНЦИРЬ', cost: 45 }, { id: 'sunset', name: 'ЗАКАТНЫЙ ПАНЦИРЬ', gift: 1 }, { id: 'emerald', name: 'ИЗУМРУДНЫЙ ПАНЦИРЬ', gift: 1 }]; // gift: не продаётся, только награда недели
+  const TOWNS = [{ id: 'white', name: 'БЕЛЫЙ ГОРОД', cost: 25 }, { id: 'tile', name: 'ЧЕРЕПИЧНЫЙ ГОРОД', cost: 25 }, { id: 'fest', name: 'ПРАЗДНИЧНЫЙ ГОРОД', cost: 40 }, { id: 'sea', name: 'БИРЮЗОВЫЙ ГОРОД', gift: 1 }, { id: 'gilt', name: 'ЗОЛОТОЙ ГОРОД', gift: 1 }]; // облик домов, только вид
+  function setTown(S, id) { if (!id) { S.m.town = ''; return true; } const k = TOWNS.find(x => x.id === id); if (!k) return false; if (!S.m.towns[id]) { if (k.gift || S.m.pearl < k.cost) return false; S.m.pearl -= k.cost; S.m.towns[id] = 1; } S.m.town = id; return true; }
+  function setSkin(S, id) { if (!id) { S.m.skin = ''; return true; } const k = SKINS.find(x => x.id === id); if (!k) return false; if (!S.m.skins[id]) { if (k.gift || S.m.pearl < k.cost) return false; S.m.pearl -= k.cost; S.m.skins[id] = 1; } S.m.skin = id; return true; }
   function skipCross(S) { if (!(S.cross > 0) || S.m.pearl < PEARL.skip) return false; S.m.pearl -= PEARL.skip; S.cross = 0.001; return true; }
 
   const chestMul = S => Math.pow(1.5, leg(S, 'sunduk'));
@@ -339,12 +357,12 @@
     if (Array.isArray(m.cove)) for (const c of m.cove.slice(-COVE_MAX)) if (c && BR[c.b]) S.m.cove.push({ b: c.b, t: int(c.t), n: int(c.n) });
     for (const a of ACH) if (src(m.ach)[a.id]) S.m.ach[a.id] = 1;
     for (const x of MASTERS) { const v = int(src(m.mas)[x.id]); if (v) S.m.mas[x.id] = Math.min(MAS_MAX, v); }
-    S.m.cnt.guest = int(src(m.cnt).guest); S.m.cnt.chest = int(src(m.cnt).chest); S.m.streak = int(m.streak); S.m.pearl = int(m.pearl); S.m.bank = int(m.bank); for (const x of SKINS) if (src(m.skins)[x.id]) S.m.skins[x.id] = 1; S.m.skin = S.m.skins[m.skin] ? m.skin : ''; for (const x of TOWNS) if (src(m.towns)[x.id]) S.m.towns[x.id] = 1; S.m.town = S.m.towns[m.town] ? m.town : ''; S.m.noads = m.noads ? 1 : 0;
+    S.m.cnt.guest = int(src(m.cnt).guest); S.m.cnt.chest = int(src(m.cnt).chest); S.m.streak = int(m.streak); S.m.pearl = int(m.pearl); S.m.bank = int(m.bank); for (const x of SKINS) if (src(m.skins)[x.id]) S.m.skins[x.id] = 1; S.m.skin = S.m.skins[m.skin] ? m.skin : ''; for (const x of TOWNS) if (src(m.towns)[x.id]) S.m.towns[x.id] = 1; S.m.town = S.m.towns[m.town] ? m.town : ''; S.m.noads = m.noads ? 1 : 0; S.m.weeks = Math.min(WEEK_GIFTS.length, int(m.weeks)); S.m.mon = Math.min(MON_MUL.length - 1, int(m.mon));
     const dd = src(m.day); S.m.day.k = int(dd.k); for (const x of TASKS) { const v = int(src(dd.t)[x.id]); if (v) S.m.day.t[x.id] = v; if (src(dd.got)[x.id]) S.m.day.got[x.id] = 1; }
     S.size = Math.max(sizeOf(total(S), S), num(o.size) ? Math.min(SIZES.length, Math.floor(o.size)) : 1); // после наследия: пороги роста зависят от числа путей
     return S;
   }
 
-  const ECON = { fmt, TUNE, pathK, sizesOf, BUILD, B, cost, costS, TIERS, tierCost, nextTier, DISC, D, SIZES, SIZE_MUL, SEAS, SEA_MUL, sizeOf, total, growth, newState, perSec, prodOf, mulOf, allMul, tapValue, goldChance, available, gain, buy, buyTier, buyDisc, trouble, nextSea, sizeOk, canSail, sail, tick, GUEST, startBoost, boostTime, crossTime, needOf, atShore, LEGACY, leg, legCost, buyLegacy, BREEDS, breedOf, breedOpen, ancient, eggPower, COVE_MUL, metaMul, eggsFor, layEggs, allBreeds, newPath, chestMul, offlineMax, PEARL, reward, jump, jumpBank, skipCross, HEAT, heatTap, SKINS, setSkin, TOWNS, setTown, PACKS, grant, AD_CHEST, adChestPrize, ACH, ACH_MUL, achCount, checkAch, MASTERS, MAS_MAX, masLvl, meetMaster, TASKS, dayRoll, tasksOf, note, taskPrize, claimTask, TREASURES, TRE_MUL, treasures, findTreasure, offline, OFFLINE_MAX, pack, unpack };
+  const ECON = { fmt, TUNE, pathK, sizesOf, BUILD, B, cost, costS, TIERS, tierCost, nextTier, DISC, D, SIZES, SIZE_MUL, SEAS, SEA_MUL, sizeOf, total, growth, newState, perSec, prodOf, mulOf, allMul, tapValue, goldChance, available, gain, buy, buyTier, buyDisc, trouble, nextSea, sizeOk, canSail, sail, tick, GUEST, startBoost, boostTime, crossTime, needOf, atShore, LEGACY, leg, legCost, buyLegacy, BREEDS, breedOf, breedOpen, ancient, eggPower, COVE_MUL, metaMul, eggsFor, layEggs, allBreeds, newPath, chestMul, STREAK, streakAt, WEEK_GIFTS, WEEK_PEARL, MON_MUL, weekGift, giveWeek, offlineMax, PEARL, reward, jump, jumpBank, skipCross, HEAT, heatTap, SKINS, setSkin, TOWNS, setTown, PACKS, grant, AD_CHEST, adChestPrize, ACH, ACH_MUL, achCount, checkAch, MASTERS, MAS_MAX, masLvl, meetMaster, TASKS, dayRoll, tasksOf, note, taskPrize, claimTask, TREASURES, TRE_MUL, treasures, findTreasure, offline, OFFLINE_MAX, pack, unpack };
   if (typeof module !== 'undefined' && module.exports) module.exports = ECON; else window.ECON = ECON;
 })();

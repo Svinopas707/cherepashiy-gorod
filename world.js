@@ -22,6 +22,8 @@ const WORLD = (() => {
     coral: { shell: '#d9705e', shell2: '#a04a48', shell3: '#f09a7c', rim: '#ffd9c0' },
     night: { shell: '#34406e', shell2: '#222a4c', shell3: '#4a5a94', rim: '#9fb4ff' },
     pearl: { shell: '#d9dde6', shell2: '#a3aabb', shell3: '#f4f6fa', rim: '#ffffff' },
+    sunset: { shell: '#b8527a', shell2: '#7a3460', shell3: '#f08c5a', rim: '#ffd08a' },
+    emerald: { shell: '#1f9e78', shell2: '#14705a', shell3: '#48c79a', rim: '#c8ffe6' },
   };
   const breedCol = b => ({ shell: PAL.shell, shell2: PAL.shell2, shell3: PAL.shell3, skin: PAL.skinT, ...(BREED_PAL[b] ? { ...BREED_PAL[b], skin: BREED_PAL[b].skinT } : {}) });
   const turtleModel = (size, breed, skin) => { const sp = SKIN_PAL[skin], bp = sp ? { ...(BREED_PAL[breed] || {}), ...sp } : BREED_PAL[breed]; return M('turtle' + size + (BREED_PAL[breed] ? breed : '') + (sp ? '_' + skin : ''), () => {
@@ -297,6 +299,8 @@ const WORLD = (() => {
   const HOUSE_PAL = {
     white: { roofR: '#3f78b8', roofR2: '#32629a', roofB: '#2f5f9a', roofB2: '#264e80', roofY: '#5a9ad0', roofY2: '#4883b6', thatch: '#e9e3d2', thatch2: '#d3ccb8', log: '#ece6d6', wallP: '#f6f1e6', wallP2: '#ddd6c6', wallW: '#fbf8f0', wallW2: '#e2dccd' },
     tile: { roofR: '#c8623a', roofR2: '#a94e2c', roofB: '#b5532f', roofB2: '#984425', roofY: '#d97a45', roofY2: '#bb6536', thatch: '#c98a4e', thatch2: '#ad733d', wallP: '#f0d9b0', wallP2: '#d7bf96', wallW: '#f3e3c2', wallW2: '#d9c8a6' },
+    sea: { roofR: '#2fa39a', roofR2: '#238078', roofB: '#278f9c', roofB2: '#1d7380', roofY: '#58c2b0', roofY2: '#42a595', thatch: '#9fd6c8', thatch2: '#84bdaf', log: '#e8cf9a', wallP: '#f0dcae', wallP2: '#d6c295', wallW: '#f6ecd0', wallW2: '#dcd2b6' },
+    gilt: { roofR: '#e0b03a', roofR2: '#c0922a', roofB: '#d19c2a', roofB2: '#b08020', roofY: '#f4d060', roofY2: '#d8b44a', thatch: '#f0d890', thatch2: '#d4bc74', log: '#f4e8c8', wallP: '#fff6dc', wallP2: '#e6dcc0', wallW: '#fffaf0', wallW2: '#e8e0cc' },
     fest: { roofR: '#d8497e', roofR2: '#b93a68', roofB: '#3fae9a', roofB2: '#32917f', roofY: '#f0b83a', roofY2: '#d19c2a', thatch: '#e9c46a', thatch2: '#cba852', wallP: '#f7d6e0', wallP2: '#dfbcc7', wallW: '#fdf3d8', wallW2: '#e6dabb' },
   };
   let TOWN = ''; const setTown = t => { TOWN = HOUSE_PAL[t] ? t : ''; };
@@ -308,6 +312,16 @@ const WORLD = (() => {
   const pineT = s => M('pine' + s, () => { const r0 = 4 + s, h = 13 + s * 2, Wd = r0 * 2 + 1; return buildModel(Wd, Wd, h, (x, y, z) => { const dx = x - r0, dy = y - r0, d = Math.hypot(dx, dy); if (z < 3) return d < 1.2 ? 'trunk' : null; const t = (z - 3) / (h - 3), band = ((z - 3) % 4) / 4, r = (1 - t) * r0 * (1.05 - band * 0.35); return d <= r ? ((dx + dy < -1 && d > r - 1.5) ? 'pine' : (z % 4 < 2 ? 'pine2' : 'pine')) : null; }); });
   const roundT = s => M('round' + s, () => { const r = 4 + s, h = 11 + s * 2, Wd = r * 2 + 1; return buildModel(Wd, Wd, h, (x, y, z) => { const dx = x - r, dy = y - r; if (z < 5 && dx === 0 && dy === 0) return 'trunk'; const d = Math.hypot(dx, dy, (z - (h - r - 1)) * 1.2); return z >= 4 && d <= r + 0.2 ? ((dx + dy < -2) ? 'leaf2' : (hash(x, y, z) > 0.5 ? 'leaf' : 'leaf2')) : null; }); });
   const well = () => M('well', () => buildModel(5, 5, 4, (x, y, z) => { const d = Math.hypot(x - 2, y - 2); return z < 2 ? (d < 2.6 && d > 1.2 ? 'stone' : null) : (z === 3 && d < 2.6 ? 'roofR' : ((x === 0 || x === 4) && y === 2 ? 'plank' : null)); }));
+  // награда за дни подряд: встаёт на место колодца. 1 фонтан, 2 каменная черепаха, 3 золотая
+  const monument = lv => M('mon' + lv, () => (lv === 1 ? buildModel(9, 9, 7, (x, y, z) => {
+    const d = Math.hypot(x - 4, y - 4); if (z === 0) return d < 4.4 ? 'stone' : null; if (z === 1) return d < 4.4 ? (d > 3.1 ? 'stone' : 'roofB') : null;
+    if (z <= 3) return d < 0.8 ? 'stone' : null; if (z === 4) return d < 1.9 ? 'stoneD' : null; return d < 0.8 ? 'white' : null;
+  }) : buildModel(11, 11, 9, (x, y, z) => {
+    const dx = x - 5, dy = y - 5, gold = lv === 3; if (z === 0) return Math.hypot(dx, dy) < 5.2 ? (gold ? 'white' : 'stone') : null;
+    if (z <= 2) return Math.abs(dx) <= 3 && Math.abs(dy) <= 3 ? (gold ? 'white' : (z === 2 ? 'stoneD' : 'stone')) : null;
+    const k = z - 3; if (Math.hypot(dx / 3.3, dy / 2.6, k / 2.7) <= 1) return gold ? (k === 0 ? 'roofY2' : 'roofY') : (k === 0 ? 'shell2' : (dx + dy < -1 ? 'shell3' : 'shell'));
+    if (k <= 1 && dx === 0 && (dy === 3 || dy === 4)) return gold ? 'roofY2' : 'skinT'; if (k === 0 && Math.abs(dx) === 4 && Math.abs(dy) === 2) return gold ? 'roofY2' : 'skinT'; return null;
+  })));
   const rock = () => M('rock', () => buildModel(11, 9, 7, (x, y, z) => (Math.hypot((x - 5) / 5.5, (y - 4) / 4.5, z / 6.5) <= 1 ? (z > 2 && hash(x, y, z) > 0.45 ? 'stone' : 'stoneD') : null)));
   const islet = () => M('islet', () => buildModel(17, 13, 14, (x, y, z) => {
     const d = ((x - 8) / 8.5) ** 2 + ((y - 6) / 6.5) ** 2; if (z < 3) return d + z * 0.22 <= 1 ? (z === 2 && d < 0.35 ? 'turf' : 'path') : null;
@@ -598,7 +612,7 @@ const WORLD = (() => {
     if (tm.eyes) { const bt = (t + 1.7) % 3.9, tw = hash(Math.floor((t + 1.7) / 3.9), 2, 9) > 0.65; if (bt < 0.14 || (tw && bt > 0.32 && bt < 0.44) || o.squint) { g.fillStyle = tm.skinCol; for (const [ex, ey] of tm.eyes) g.fillRect(TX + ex, TY + ey, 1, 1); g.fillStyle = 'rgba(20,30,24,0.75)'; const low = {}; for (const [ex, ey] of tm.eyes) low[ex] = Math.max(low[ex] == null ? -1e9 : low[ex], ey); for (const ex in low) g.fillRect(TX + +ex, TY + low[ex], 1, 1); } }
     // на панцире
     const objs = [], base = TY - G.TOP - 1, put = (m, px, py, dy = 0, id, key) => objs.push({ m, x: TX + px, y: base + py, dy, id, key });
-    put(well(), 0, 0);
+    put(o.mon ? monument(Math.min(3, o.mon)) : well(), 0, 0);
     for (const [k, s, px, py] of DECOR[Math.min(3, o.size)]) put(k === 'p' ? pineT(s) : roundT(s), px, py);
     for (const [id, k, px, py] of slots(o.size)) if (own(S, id) >= reqOf(id, k)) { const v = visual(S, id); put(bmodel(id, v), px, py, drop(id + k + v + o.size, t) + ((o.bhop && o.bhop[id + k]) || 0), id, id + k); }
     const total = ECON.total(S), nW = Math.min(o.size * 7 + 2, 44, total ? 1 + Math.floor(total / 2) : 0), hop = Math.round((o.hop || 0) * 3);
