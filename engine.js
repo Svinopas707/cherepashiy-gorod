@@ -208,6 +208,15 @@ const SND = (() => {
     out[0] = out[0] == null ? 2 : out[0]; out[14] = rnd() < 0.5 ? 5 : 2; out[15] = null; return out;
   }
   const vol = () => (on && !muted ? 0.5 : 0);
+  // музыка на Walzer (09.12.2026): music.js с темами морей грузится после первого звука; если не вышло, играет прежний синтез ниже
+  let wz = null, wzSongs = null, wzState = 0, wzSea = -1, wzI = 0.3, wzSet = -1, wzPaused = false;
+  function wzStart(sea) {
+    wzState = 1;
+    import('./music.js').then(async M => {
+      const p = new M.Player({ context: ac, output: musG, base: new URL('vendor/walzer/public/', location.href).href, cache: false, intensity: wzI });
+      await p.load(M.SONGS[sea]); await p.play(); wz = p; wzSongs = M.SONGS; wzSea = sea; wzSet = wzI; wzState = 2;
+    }).catch(err => { wzState = -1; try { console.warn('walzer', err); } catch (x) { } });
+  }
   function init() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
     try { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = vol(); master.connect(ac.destination); ambient(); } catch (e) { ac = null; }
@@ -234,7 +243,15 @@ const SND = (() => {
     music(sea) { // зовётся каждый кадр: ставит ноты чуть вперёд по часам звука
       if (!ac || ac.state !== 'running' || !musG) return; const md = MOOD[sea] || MOOD[0], now = ac.currentTime;
       ambG.gain.setTargetAtTime(md.amb, now, 1.5);
-      if (!mus || !vol()) { mNext = 0; return; }
+      if (!mus || !vol()) { mNext = 0; if (wz && !wzPaused) { wzPaused = true; wz.pause().catch(() => { }); } return; }
+      if (wzState === 0) wzStart(sea);
+      if (wzState === 1) return; // пока грузится, тихо
+      if (wzState === 2) {
+        if (wzPaused) { wzPaused = false; wz.resume().catch(() => { }); }
+        if (sea !== wzSea) { wzSea = sea; wz.update(wzSongs[sea] || wzSongs[0]).catch(() => { }); }
+        if (Math.abs(wzI - wzSet) > 0.03) { wzSet = wzI; wz.setIntensity(wzI); }
+        return;
+      }
       if (mSea !== sea) { mSea = sea; mStep = 0; mNext = now + 1.2; }
       if (!mNext || mNext < now - 0.5) mNext = now + 0.4;
       while (mNext < now + 0.25) {
@@ -251,6 +268,8 @@ const SND = (() => {
         mNext += md.step * (s % 2 ? 0.94 : 1.06); mStep++;
       }
     },
+    get wzInfo() { let rms = 0; try { const an = wz && wz.analyser(); if (an) { const b = new Float32Array(an.fftSize); an.getFloatTimeDomainData(b); rms = Math.sqrt(b.reduce((s, v) => s + v * v, 0) / b.length); } } catch (x) { } return { state: wzState, sea: wzSea, i: wzSet, paused: wzPaused, rms }; }, // для проверки: грузится ли и звучит ли Walzer
+    intensity(x) { wzI = Math.max(0, Math.min(1, x)); }, // 0…1: насколько плотно играет музыка (беда моря, разгон)
     mute(m) { muted = m; if (master) master.gain.value = vol(); }, // реклама и свёрнутое окно: тишина (требование VK)
     tap(k = 0) { const t = performance.now(); if (t - lastTap < 45) return; lastTap = t; tone(520 + (k % 5) * 40, 0.05, 'triangle', 0.09, 60); noise(0.03, 0.12, 1800); },
     gold() { [988, 1319, 1760].forEach((f, i) => tone(f, 0.12, 'square', 0.05, 0, i * 0.05)); },
