@@ -463,7 +463,7 @@
   }
 
   function render() {
-    if (!BOT) { const tr = E.trouble(S); SND.intensity(E.atShore(S) ? 0.3 : S.cross > 0 ? 0.5 : 0.3 + (tr && tr.have < tr.need ? 0.35 : 0) + 0.3 * (S.heat || 0)); SND.music(E.atShore(S) ? E.SEAS.length - 1 : S.sea); }
+    if (!BOT) { const tr = E.trouble(S); SND.intensity && SND.intensity(E.atShore(S) ? 0.3 : S.cross > 0 ? 0.5 : 0.3 + (tr && tr.have < tr.need ? 0.35 : 0) + 0.3 * (S.heat || 0)); SND.music(E.atShore(S) ? E.SEAS.length - 1 : S.sea); }
     hits = []; const L = lay(), W = L.W;
     if (wbuf.width !== W.ww || wbuf.height !== W.wh) { wbuf.width = W.ww; wbuf.height = W.wh; wg = wbuf.getContext('2d'); wg.imageSmoothingEnabled = false; }
     const ug = g, uw = UW, uh = UH; g = wg; UW = W.ww; UH = W.wh; // мир рисуем в свой холст: у него своя величина точки

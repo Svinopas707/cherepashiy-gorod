@@ -212,7 +212,7 @@ const SND = (() => {
   let wz = null, wzSongs = null, wzState = 0, wzSea = -1, wzI = 0.3, wzSet = -1, wzPaused = false;
   function wzStart(sea) {
     wzState = 1;
-    import('./music.js').then(async M => {
+    import('./music.js?v=2612092205').then(async M => {
       const p = new M.Player({ context: ac, output: musG, base: new URL('vendor/walzer/public/', location.href).href, cache: false, intensity: wzI });
       await p.load(M.SONGS[sea]); await p.play(); wz = p; wzSongs = M.SONGS; wzSea = sea; wzSet = wzI; wzState = 2;
     }).catch(err => { wzState = -1; try { console.warn('walzer', err); } catch (x) { } });
