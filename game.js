@@ -17,7 +17,7 @@
   const floats = [], flies = [], puffs = [], ripples = [], flashRow = {};
   let bob = 0, bobV = 0, hop = 0, flash = 0, bump = -9, molt = null, banner = null, modal = null, barMax = 0, growHintT = -1, sawUpg = false, tapTimes = [], hits = [];
   const MODES = ['×1', '×10', 'МАКС'];
-  const wbuf = mk(1, 1); let wg = wbuf.getContext('2d'), chest = null, chestNext = 18, gotChest = false, guest = null, guestNext = 80 + Math.random() * 40, gotGuest = false, dry = 0, live = [], liveGot = {}, liveN = 0, folk = [], grab = null, drops = {}, adChestNext = 150;
+  const wbuf = mk(1, 1); let wg = wbuf.getContext('2d'), fullT = 0, waveChest = false, chest = null, chestNext = 18, gotChest = false, guest = null, guestNext = 80 + Math.random() * 40, gotGuest = false, dry = 0, live = [], liveGot = {}, liveN = 0, folk = [], grab = null, drops = {}, adChestNext = 150;
   const toUI = (L, wx, wy) => [L.V.x + wx * L.W.K, L.V.y + wy * L.W.K];
 
   const f1 = n => { if (n > 0 && n < 100) { const r = Math.floor(n * 10 + 1e-9) / 10; if (r % 1) return r.toFixed(1).replace('.', ','); } return E.fmt(n); };
@@ -79,7 +79,7 @@
       const tre = ++dry >= 3 || Math.random() < 0.3 ? E.findTreasure(S) : null; if (tre) { dry = 0; flash = 0.6; banner = { a: tre.name, b: 'СОКРОВИЩЕ МОРЯ. ВЕСЬ ДОХОД +10% НАВСЕГДА. НАЙДЕНО ' + E.treasures(S) + ' ИЗ ' + E.TREASURES.length, t0: T }; save(true); }
       floats.push({ x, y: y - 8, txt: '+' + E.fmt(prize), t0: T, gold: true }); puffAt(x, y, 18, ['#f2d27a', '#fff3c4', '#8a6440'], 40);
       for (let i = 0; i < 5; i++) flies.push({ x: ux + Math.random() * 16 - 8, y: uy + Math.random() * 10 - 5, t0: T + i * 0.05 });
-      SND.gold(); hop = 1; chest = null; chestNext = T + 35 + Math.random() * 30; gotChest = true; E.note(S, 'chest'); return;
+      SND.gold(); hop = 1; chest = null; chestNext = T + (35 + Math.random() * 30) / (E.seaRule(S).rate || 1); gotChest = true; E.note(S, 'chest'); return;
     }
     if (guest && Math.hypot(x - guest.x, y - guest.y) < (guest.big ? 20 : 15)) { catchGuest(x, y, ux, uy); return; }
     const lv = live.find(q => !liveGot[q[3]] && Math.hypot(x - q[0], y - q[1]) < q[2]); // живность: каждую можно поймать один раз, меньше секунды дохода
@@ -104,7 +104,7 @@
   function talk() { // жители говорят о том, что сейчас важно
     if (say && T - say.t0 > 3.6) say = null; if (say || T < sayNext || E.atShore(S) || story >= 0 || modal || !E.total(S)) return;
     const tr = E.trouble(S), open = tr && tr.have < tr.need, r = Math.random(); let pool = SAY0;
-    if (open && SAY[tr.fix] && r < 0.6) pool = SAY[tr.fix]; else if (E.canSail(S) && r < 0.7) pool = ['ПОРА ПЛЫТЬ ДАЛЬШЕ', 'ЧТО ТАМ, ЗА МОРЕМ?']; else if (upgrades().can.some(i => S.shells >= i.cost) && r < 0.5) pool = ['В УЛУЧШЕНИЯХ ЕСТЬ НОВОЕ']; else if ((S.heat || 0) > 0.9 && r < 0.6) pool = ['ВОТ ЭТО РАЗГОН!', 'ДЕРЖИТЕСЬ!']; else if (S.cross > 0) pool = ['ЗЕМЛИ НЕ ВИДНО', 'ДОЛГО ЕЩЁ?', 'КАЧАЕТ'];
+    if (open && SAY[tr.fix] && r < 0.6) pool = SAY[tr.fix]; else if (E.canSail(S) && r < 0.7) pool = ['ПОРА ПЛЫТЬ ДАЛЬШЕ', 'ЧТО ТАМ, ЗА МОРЕМ?']; else if (upgrades().can.some(i => S.shells >= i.cost) && r < 0.5) pool = ['В УЛУЧШЕНИЯХ ЕСТЬ НОВОЕ']; else if ((S.heat || 0) > 0.9 && r < 0.6) pool = ['ВОТ ЭТО РАЗГОН!', 'ДЕРЖИТЕСЬ!']; else if (E.seaRule(S).say && r < 0.35) pool = E.seaRule(S).say; else if (S.cross > 0) pool = ['ЗЕМЛИ НЕ ВИДНО', 'ДОЛГО ЕЩЁ?', 'КАЧАЕТ'];
     const G = WORLD.geom(shown); say = { txt: pool[Math.floor(Math.random() * pool.length)], t0: T, dx: Math.round((Math.random() - 0.5) * G.pa * 0.8), dy: -G.TOP - 2 - Math.round(Math.random() * 6) }; sayNext = T + 13 + Math.random() * 9;
   }
   let bhit = []; const bhopT = {};
@@ -175,17 +175,20 @@
     for (const A of [floats, flies, puffs, ripples]) for (let i = A.length - 1; i >= 0; i--) if (T - A[i].t0 > (A[i].life || (A === flies ? 0.45 : A === ripples ? 0.5 : 0.85))) { if (A === flies) bump = T; A.splice(i, 1); }
     saveT += dt; if (saveT > 10) { saveT = 0; save(); }
     if (BOT) bot(dt);
-    if (!chest && T > chestNext && !E.atShore(S)) { const W = lay().W, G = WORLD.geom(shown), side = Math.random() < 0.5 ? -1 : 1; chest = { ad: hasAds() && T > adChestNext, x: Math.max(10, Math.min(W.ww - 10, W.TX + side * (G.A + 20 + Math.random() * Math.max(4, W.TX - G.A - 34)))), y: W.wh + 8, vx: 0 }; }
+    if (!chest && T > chestNext && !E.atShore(S)) { const W = lay().W, G = WORLD.geom(shown), side = Math.random() < 0.5 ? -1 : 1; chest = { ad: !waveChest && hasAds() && T > adChestNext, wave: waveChest, x: Math.max(10, Math.min(W.ww - 10, W.TX + side * (G.A + 20 + Math.random() * Math.max(4, W.TX - G.A - 34)))), y: W.wh + 8, vx: 0 }; waveChest = false; }
     if (!guest && T > guestNext && !E.atShore(S) && !(S.boost > 0) && !molt && E.total(S) >= 8) {
       const W = lay().W, G = WORLD.geom(shown), dir = Math.random() < 0.5 ? -1 : 1, topH = W.TY - G.B - G.TOP - 14, botY = W.TY + G.B + Math.round(26 * G.f), up = topH > 30 && Math.random() < 0.5;
       guest = { x: dir > 0 ? -16 : W.ww + 16, y0: up ? 16 + Math.random() * (topH - 20) : Math.min(W.wh - 14, botY + 8 + Math.random() * Math.max(4, W.wh - botY - 24)), y: 0, dir, big: S.sea >= 3, t0: T }; guest.y = guest.y0;
     }
     if (guest) { guest.x += guest.dir * 15 * dt; guest.y = guest.y0 + Math.sin((T - guest.t0) * 1.7) * 5; if (guest.x < -24 || guest.x > lay().W.ww + 24) { guest = null; guestNext = T + 70 + Math.random() * 50; } }
-    if (chest) { chest.y -= 7 * dt; chest.x += chest.vx * dt; if (chest.y < -12) { if (chest.ad) adChestNext = T + 120; chest = null; chestNext = T + 30 + Math.random() * 25; } }
+    if (chest) { chest.y -= 7 * dt; chest.x += chest.vx * dt; if (chest.y < -12) { if (chest.ad) adChestNext = T + 120; chest = null; chestNext = T + (30 + Math.random() * 25) / (E.seaRule(S).rate || 1); } }
+    // полный разгон: если держать его 30 секунд, волна приносит сундук (тап важен и после первых минут)
+    if ((S.heat || 0) >= 0.99 && !E.atShore(S)) fullT += dt; else fullT = Math.max(0, fullT - dt * 0.5);
+    if (fullT >= 30 && !chest) { fullT = 0; chestNext = 0; waveChest = true; bq.push({ a: 'ВОЛНА!', b: 'РАЗГОН ПРИГНАЛ СУНДУК', small: true }); }
   }
   let saveT = 0, dist = 0, last = 0;
   const prebuild = () => setTimeout(() => { try { WORLD.turtleModel(Math.min(E.SIZES.length, shown + 1), S.m.breed, S.m.skin); } catch (e) { } }, 1500); // следующую черепаху лепим заранее, чтобы рост не подвисал
-  function arrive() { const sea = E.SEAS[S.sea]; flash = 1; hop = 1; SND.grow(); banner = { a: sea.name, b: sea.why || '', t0: T }; masterNote(E.meetMaster(S)); save(true); }
+  function arrive() { const sea = E.SEAS[S.sea]; flash = 1; hop = 1; SND.grow(); banner = { a: sea.name, b: sea.why || '', t0: T }; if (sea.rule) bq.push({ a: 'ПРАВИЛО МОРЯ', b: sea.rule.txt, small: true }); masterNote(E.meetMaster(S)); save(true); }
   function doLay() { // отложить яйца на Берегу
     const was = E.allBreeds(S), n = E.layEggs(S); if (!n) { SND.no(); return; }
     flash = 1; hop = 1; SND.grow(); SND.coin(); tab = 2; scroll[2] = 0; pick = S.m.breed;
@@ -474,7 +477,7 @@
       g.fillStyle = '#ffffff'; g.fillRect(Math.round(q[0]) - 4 + (k % 4) * 3, Math.round(q[1]) - q[2] * 0.55 - 3 - (k % 2), 1, 1);
     }
     for (const i in drops) if (T - drops[i].t0 > 2.6) delete drops[i];
-    if (chest) { const m = WORLD.chest(), x = Math.round(chest.x), y = Math.round(chest.y + Math.sin(T * 2.2) * 1.2), k = Math.floor(T * 4) % 4; g.fillStyle = 'rgba(214,236,240,0.7)'; g.fillRect(x - 5, y + 3, 10, 1); shd(m, x + 1, y + 2, 0.18); spr(m, x, y); g.fillStyle = '#fff3c4'; g.fillRect(x - 5 + k * 3, y - 8 - (k % 2) * 2, 1, 1); g.fillRect(x + 4 - k * 2, y - 5 + (k % 2), 1, 1); if (chest.ad) { const by = y - 20 - Math.round(Math.sin(T * 3) * 1.5); g.fillStyle = '#1c2a34'; g.fillRect(x - 6, by, 12, 11); g.fillStyle = UI.gold; g.fillRect(x - 6, by, 12, 1); g.fillRect(x - 6, by + 10, 12, 1); for (let i = 0; i < 4; i++) g.fillRect(x - 2 + i, by + 2 + i, 1, 7 - i * 2); } } // табличка со значком «смотреть»
+    if (chest) { if (E.seaRule(S).hide && !chest.ad && !chest.wave) g.globalAlpha = 0.3 + 0.15 * Math.sin(T * 1.7); const m = WORLD.chest(), x = Math.round(chest.x), y = Math.round(chest.y + Math.sin(T * 2.2) * 1.2), k = Math.floor(T * 4) % 4; g.fillStyle = 'rgba(214,236,240,0.7)'; g.fillRect(x - 5, y + 3, 10, 1); shd(m, x + 1, y + 2, 0.18); spr(m, x, y); g.fillStyle = '#fff3c4'; g.fillRect(x - 5 + k * 3, y - 8 - (k % 2) * 2, 1, 1); g.fillRect(x + 4 - k * 2, y - 5 + (k % 2), 1, 1); if (chest.ad) { const by = y - 20 - Math.round(Math.sin(T * 3) * 1.5); g.fillStyle = '#1c2a34'; g.fillRect(x - 6, by, 12, 11); g.fillStyle = UI.gold; g.fillRect(x - 6, by, 12, 1); g.fillRect(x - 6, by + 10, 12, 1); for (let i = 0; i < 4; i++) g.fillRect(x - 2 + i, by + 2 + i, 1, 7 - i * 2); } } g.globalAlpha = 1; // табличка со значком «смотреть»
     if (guest) drawGuest();
     for (const r of ripples) { const u = (T - r.t0) / 0.5, R = 3 + u * 11; g.fillStyle = `rgba(214,236,240,${(0.8 * (1 - u)).toFixed(2)})`; for (let a = 0; a < 6.28; a += 0.35) g.fillRect(Math.round(r.x + Math.cos(a) * R * 1.3), Math.round(r.y + Math.sin(a) * R), 1, 1); }
     for (const p of puffs) { g.fillStyle = p.col; const s = p.big ? 2 : 1; g.fillRect(Math.round(p.x), Math.round(p.y), s, s); }

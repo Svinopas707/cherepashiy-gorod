@@ -53,7 +53,7 @@
   const SIZES = [0, 70, 235, 720, 980, 1080, 1950, 2650]; // подобрано по игроку, который скупает всё подряд (sim.mjs --greedy): он растёт быстрее всех
   const SIZE_MUL = 1.5;
   // каждой следующей черепахе для роста нужно больше построек: иначе с яйцами и наследием путь пролетал бы за 10 минут. Первый путь у игрока, который скупает всё подряд, около 70 минут, дальше 45 и около 40; время растёт от f очень круто, поэтому f взяты с запасом вниз
-  const TUNE = { pearlFree: true, f: [1, 1.56, 1.896, 2.088, 2.212, 2.3], step: 0.03 }; // во сколько раз больше построек на пути 1, 2, 3…; дальше по step за путь
+  const TUNE = { pearlFree: true, f: [1.04, 1.56, 1.896, 2.088, 2.212, 2.3], step: 0.03 }; // во сколько раз больше построек на пути 1, 2, 3…; дальше по step за путь
   const pathK = p => (p < TUNE.f.length ? TUNE.f[p] : TUNE.f[TUNE.f.length - 1] + TUNE.step * (p - TUNE.f.length + 1));
   const sizesOf = S => { const k = pathK((S && S.m && S.m.paths) || 0); return SIZES.map(x => Math.round(x * k)); };
   function sizeOf(total, S) { const Z = sizesOf(S); let s = 1; for (let i = 1; i < Z.length; i++) if (total >= Z[i]) s = i + 1; return s; }
@@ -67,14 +67,16 @@
   const SEA_MUL = 3; // в каждом новом море ракушек больше
   const SEAS = [
     { id: 'lagoon', name: 'ТЁПЛАЯ ЛАГУНА', size: 1, cross: 0 },
-    { id: 'reef', name: 'РИФЫ', size: 3, cross: 45, k: 0.5, fix: 'pilot', need: 8, bad: 'МЕЛЬ', why: 'МЕЛЬ РЕЖЕТ ДОХОД ВДВОЕ. СТАВЬ ЛОЦМАНСКИЕ БАШНИ' },
-    { id: 'fog', name: 'ТУМАННОЕ МОРЕ', size: 4, cross: 60, k: 0.4, fix: 'lighthouse', need: 12, rel: true, bad: 'ТУМАН', why: 'ЛОДКИ ТЕРЯЮТСЯ В ТУМАНЕ. СТАВЬ НОВЫЕ МАЯКИ' },
-    { id: 'ice', name: 'ЛЕДЯНОЕ МОРЕ', size: 5, cross: 90, k: 0.35, fix: 'stove', need: 10, bad: 'ХОЛОД', why: 'ДОМА МЁРЗНУТ. СТАВЬ ПЕЧИ' },
-    { id: 'storm', name: 'ШТОРМОВОЕ МОРЕ', size: 6, cross: 120, k: 0.3, fix: 'breakw', need: 12, bad: 'ШТОРМ', why: 'ВЕТЕР ТРЕПЛЕТ ГОРОД. СТАВЬ ВОЛНОРЕЗЫ' },
-    { id: 'night', name: 'НОЧНОЕ МОРЕ', size: 7, cross: 150, k: 0.25, fix: 'lamp', need: 15, bad: 'ТЬМА', why: 'ЗДЕСЬ ВСЕГДА НОЧЬ. СТАВЬ ФОНАРИ' },
+    { id: 'reef', name: 'РИФЫ', size: 3, cross: 45, k: 0.5, fix: 'pilot', need: 8, rule: { tap: 1.5, txt: 'НА МЕЛИ ТАП СИЛЬНЕЕ В ПОЛТОРА РАЗА', say: ['НА МЕЛИ ТАПАЙ, ОНА ОТТАЛКИВАЕТСЯ!', 'ТАП ТУТ СИЛЬНЕЕ'] }, bad: 'МЕЛЬ', why: 'МЕЛЬ РЕЖЕТ ДОХОД ВДВОЕ. СТАВЬ ЛОЦМАНСКИЕ БАШНИ' },
+    { id: 'fog', name: 'ТУМАННОЕ МОРЕ', size: 4, cross: 60, k: 0.4, fix: 'lighthouse', need: 12, rel: true, rule: { hide: true, chest: 2, txt: 'СУНДУКИ ПРЯЧУТСЯ В ТУМАНЕ, ЗАТО В НИХ ВДВОЕ БОЛЬШЕ', say: ['ТАМ В ТУМАНЕ ЧТО-ТО ПЛЫВЁТ', 'ГЛЯДИ В ОБА, СУНДУКИ ПРЯЧУТСЯ'] }, bad: 'ТУМАН', why: 'ЛОДКИ ТЕРЯЮТСЯ В ТУМАНЕ. СТАВЬ НОВЫЕ МАЯКИ' },
+    { id: 'ice', name: 'ЛЕДЯНОЕ МОРЕ', size: 5, cross: 90, k: 0.35, fix: 'stove', need: 10, rule: { heat: 2, cool: 2, txt: 'РАЗГОН ДО ×2, НО ОСТЫВАЕТ ВДВОЕ БЫСТРЕЕ', say: ['НЕ ОСТАНАВЛИВАЙСЯ, ОСТЫНЕМ!', 'ТАПАЙ, ЧТОБ НЕ ЗАМЁРЗНУТЬ'] }, bad: 'ХОЛОД', why: 'ДОМА МЁРЗНУТ. СТАВЬ ПЕЧИ' },
+    { id: 'storm', name: 'ШТОРМОВОЕ МОРЕ', size: 6, cross: 120, k: 0.3, fix: 'breakw', need: 12, rule: { rate: 2, txt: 'ВОЛНЫ ПРИНОСЯТ СУНДУКИ ВДВОЕ ЧАЩЕ', say: ['ВОЛНЫ НЕСУТ СУНДУКИ!', 'ЛОВИ, ЧТО ПРИБИЛО'] }, bad: 'ШТОРМ', why: 'ВЕТЕР ТРЕПЛЕТ ГОРОД. СТАВЬ ВОЛНОРЕЗЫ' },
+    { id: 'night', name: 'НОЧНОЕ МОРЕ', size: 7, cross: 150, k: 0.25, fix: 'lamp', need: 15, rule: { gold: 0.06, txt: 'В ТЕМНОТЕ ЧАЩЕ ЗОЛОТОЙ ТАП', say: ['В ТЕМНОТЕ ЗОЛОТО БЛЕСТИТ', 'ТАПАЙ, ЗДЕСЬ ВЕЗЁТ'] }, bad: 'ТЬМА', why: 'ЗДЕСЬ ВСЕГДА НОЧЬ. СТАВЬ ФОНАРИ' },
     { id: 'shore', name: 'БЕРЕГ', size: 8, cross: 60, shore: true, why: 'ЗДЕСЬ ЧЕРЕПАХА РОДИЛАСЬ. ПОРА ОТЛОЖИТЬ ЯЙЦА' },
   ];
   const own = (S, id) => S.own[id] || 0;
+  // правило моря поверх общих систем (ревью 09.12.2026): у каждого моря своя игра, а не только «поставь N штук»
+  const seaRule = S => (SEAS[S.sea] && SEAS[S.sea].rule) || {};
   // беда текущего моря: { bad, why, fix, have, need, mul } или null. В пути беды нет.
   function trouble(S) {
     const sea = SEAS[S.sea]; if (!sea || !sea.fix || S.cross > 0) return null;
@@ -92,7 +94,7 @@
   // разгон: серия быстрых тапов усиливает тап, без тапов остывает
   const HEAT = { add: 0.03, cool: 0.06, mul: 0.5 };
   function heatTap(S) { S.heat = Math.min(1, (S.heat || 0) + HEAT.add); }
-  function tick(S, dt) { if (!(dt > 0)) return false; if (S.boost > 0) S.boost = Math.max(0, S.boost - dt); if (S.heat > 0) S.heat = Math.max(0, S.heat - HEAT.cool * dt); if (!(S.cross > 0)) return false; S.cross -= dt; if (S.cross > 0) return false; S.cross = 0; S.sea = Math.min(SEAS.length - 1, S.sea + 1); S.fx0 = SEAS[S.sea].rel ? own(S, SEAS[S.sea].fix) : 0; S.fq = SEAS[S.sea].rel ? perSec(S) / (S.boost > 0 ? GUEST.mul : 1) * REL_SEC : 0; { const fx = SEAS[S.sea].fix; if (FIXER[fx]) { const v = perSec(S) / (S.boost > 0 ? GUEST.mul : 1) * FIX_SEC; if (!S.fb) S.fb = {}; if (v > 0 && v < B[fx].base) S.fb[fx] = Math.max(1, v); else delete S.fb[fx]; } } return true; }
+  function tick(S, dt) { if (!(dt > 0)) return false; if (S.boost > 0) S.boost = Math.max(0, S.boost - dt); if (S.heat > 0) S.heat = Math.max(0, S.heat - HEAT.cool * (seaRule(S).cool || 1) * dt); if (!(S.cross > 0)) return false; S.cross -= dt; if (S.cross > 0) return false; S.cross = 0; S.sea = Math.min(SEAS.length - 1, S.sea + 1); S.fx0 = SEAS[S.sea].rel ? own(S, SEAS[S.sea].fix) : 0; S.fq = SEAS[S.sea].rel ? perSec(S) / (S.boost > 0 ? GUEST.mul : 1) * REL_SEC : 0; { const fx = SEAS[S.sea].fix; if (FIXER[fx]) { const v = perSec(S) / (S.boost > 0 ? GUEST.mul : 1) * FIX_SEC; if (!S.fb) S.fb = {}; if (v > 0 && v < B[fx].base) S.fb[fx] = Math.max(1, v); else delete S.fb[fx]; } } return true; }
 
   // золотой гость: поймал, и весь доход ×7 на полминуты
   const GUEST = { mul: 7, time: 30 };
@@ -249,7 +251,7 @@
   function setSkin(S, id) { if (!id) { S.m.skin = ''; return true; } const k = SKINS.find(x => x.id === id); if (!k) return false; if (!S.m.skins[id]) { if (k.gift || S.m.pearl < k.cost) return false; S.m.pearl -= k.cost; S.m.skins[id] = 1; } S.m.skin = id; return true; }
   function skipCross(S) { if (!(S.cross > 0) || S.m.pearl < PEARL.skip) return false; S.m.pearl -= PEARL.skip; S.cross = 0.001; return true; }
 
-  const chestMul = S => Math.pow(1.5, leg(S, 'sunduk'));
+  const chestMul = S => Math.pow(1.5, leg(S, 'sunduk')) * (seaRule(S).chest || 1);
   const offlineMax = S => OFFLINE_MAX + 7200 * leg(S, 'son');
 
   // ---------- открытия ----------
@@ -305,8 +307,8 @@
   const prodOf = (S, id) => cap(own(S, id) * B[id].prod * mulOf(S, id) * allMul(S)); // доход всех штук одного вида
   function perSec(S) { let s = 0; for (const b of BUILD) s += prodOf(S, b.id); return cap(s); }
   const TAP_PCT = 0.02; // тап всегда даёт 2% дохода в секунду сверх единицы
-  function tapValue(S) { let pct = TAP_PCT + 0.02 * leg(S, 'lapa'); for (const id in S.disc) { const e = D[id] && D[id].eff; if (e && e.tapPct) pct += e.tapPct; } return cap((1 + pct * perSec(S)) * (1 + HEAT.mul * (S.heat || 0))); }
-  function goldChance(S) { let c = breedOf(S).gold || 0; for (const id in S.disc) { const e = D[id] && D[id].eff; if (e && e.gold) c += e.gold; } return c; }
+  function tapValue(S) { let pct = TAP_PCT + 0.02 * leg(S, 'lapa'); for (const id in S.disc) { const e = D[id] && D[id].eff; if (e && e.tapPct) pct += e.tapPct; } const r = seaRule(S); return cap((1 + pct * perSec(S)) * (1 + HEAT.mul * (r.heat || 1) * (S.heat || 0)) * (r.tap || 1)); }
+  function goldChance(S) { let c = (breedOf(S).gold || 0) + (seaRule(S).gold || 0); for (const id in S.disc) { const e = D[id] && D[id].eff; if (e && e.gold) c += e.gold; } return c; }
   function available(S) {
     const a = ['hut', 'raft']; for (const d of DISC) if (S.disc[d.id] && d.eff.unlock) a.push(d.eff.unlock);
     for (const b of BUILD) if (b.sea && S.sea >= b.sea) a.push(b.id);
@@ -365,6 +367,6 @@
     return S;
   }
 
-  const ECON = { fmt, TUNE, pathK, sizesOf, BUILD, B, cost, costS, TIERS, tierCost, nextTier, DISC, D, SIZES, SIZE_MUL, SEAS, SEA_MUL, sizeOf, total, growth, newState, perSec, prodOf, mulOf, allMul, tapValue, goldChance, available, gain, buy, buyTier, buyDisc, trouble, nextSea, sizeOk, canSail, sail, tick, GUEST, startBoost, boostTime, crossTime, needOf, atShore, LEGACY, leg, legCost, buyLegacy, BREEDS, breedOf, breedOpen, ancient, eggPower, COVE_MUL, metaMul, eggsFor, layEggs, allBreeds, newPath, chestMul, STREAK, streakAt, WEEK_GIFTS, WEEK_PEARL, MON_MUL, weekGift, giveWeek, offlineMax, PEARL, reward, jump, jumpBank, skipCross, HEAT, heatTap, SKINS, setSkin, TOWNS, setTown, PACKS, grant, AD_CHEST, adChestPrize, ACH, ACH_MUL, achCount, checkAch, MASTERS, MAS_MAX, masLvl, meetMaster, TASKS, dayRoll, tasksOf, note, taskPrize, claimTask, TREASURES, TRE_MUL, treasures, findTreasure, offline, OFFLINE_MAX, pack, unpack };
+  const ECON = { fmt, seaRule, TUNE, pathK, sizesOf, BUILD, B, cost, costS, TIERS, tierCost, nextTier, DISC, D, SIZES, SIZE_MUL, SEAS, SEA_MUL, sizeOf, total, growth, newState, perSec, prodOf, mulOf, allMul, tapValue, goldChance, available, gain, buy, buyTier, buyDisc, trouble, nextSea, sizeOk, canSail, sail, tick, GUEST, startBoost, boostTime, crossTime, needOf, atShore, LEGACY, leg, legCost, buyLegacy, BREEDS, breedOf, breedOpen, ancient, eggPower, COVE_MUL, metaMul, eggsFor, layEggs, allBreeds, newPath, chestMul, STREAK, streakAt, WEEK_GIFTS, WEEK_PEARL, MON_MUL, weekGift, giveWeek, offlineMax, PEARL, reward, jump, jumpBank, skipCross, HEAT, heatTap, SKINS, setSkin, TOWNS, setTown, PACKS, grant, AD_CHEST, adChestPrize, ACH, ACH_MUL, achCount, checkAch, MASTERS, MAS_MAX, masLvl, meetMaster, TASKS, dayRoll, tasksOf, note, taskPrize, claimTask, TREASURES, TRE_MUL, treasures, findTreasure, offline, OFFLINE_MAX, pack, unpack };
   if (typeof module !== 'undefined' && module.exports) module.exports = ECON; else window.ECON = ECON;
 })();
