@@ -185,7 +185,7 @@
   }
   let saveT = 0, dist = 0, last = 0;
   const prebuild = () => setTimeout(() => { try { WORLD.turtleModel(Math.min(E.SIZES.length, shown + 1), S.m.breed, S.m.skin); } catch (e) { } }, 1500); // следующую черепаху лепим заранее, чтобы рост не подвисал
-  function arrive() { const sea = E.SEAS[S.sea]; flash = 1; hop = 1; SND.grow(); between(); banner = { a: sea.name, b: sea.why || '', t0: T }; masterNote(E.meetMaster(S)); save(true); }
+  function arrive() { const sea = E.SEAS[S.sea]; flash = 1; hop = 1; SND.grow(); banner = { a: sea.name, b: sea.why || '', t0: T }; masterNote(E.meetMaster(S)); save(true); }
   function doLay() { // отложить яйца на Берегу
     const was = E.allBreeds(S), n = E.layEggs(S); if (!n) { SND.no(); return; }
     flash = 1; hop = 1; SND.grow(); SND.coin(); tab = 2; scroll[2] = 0; pick = S.m.breed;
@@ -198,14 +198,14 @@
     flash = 1; hop = 1; SND.grow(); banner = { a: 'НОВЫЙ ПУТЬ', b: E.breedOf(S).name + ' ЧЕРЕПАХА. ' + E.breedOf(S).d, t0: T }; prebuild(); save(true);
   }
   const hasAds = () => { try { return !!Platform.hasAds; } catch (e) { return false; } };
-  // реклама между экранами: только при прибытии в новое море, не в первые две минуты и не чаще раза в четыре минуты; «без рекламы» её убирает
+  // реклама между экранами: только на нажатии «Плыть», в начале перехода (не в момент прибытия, ревью 09.12.2026), не в первые две минуты и не чаще раза в четыре минуты; «без рекламы» её убирает
   let lastAd = -1e9;
   function between() { if (!hasAds() || S.m.noads || adBusy || BOT || T < 120 || T - lastAd < 240) return; lastAd = T; adBusy = true; SND.mute(true); Promise.resolve().then(() => Platform.fullscreen()).then(() => { }, () => { }).then(() => { adBusy = false; SND.mute(false); last = 0; }); }
   let prices = {}; function purchase(p) { if (adBusy) return; adBusy = true; Promise.resolve().then(() => Platform.buy(p.id)).then(ok => { if (ok && E.grant(S, p.id)) { SND.gold(); SND.coin(); flash = 0.5; bq.push({ a: p.n ? '+' + p.n + ' ЖЕМЧУГА' : 'РЕКЛАМЫ МЕЖДУ МОРЯМИ БОЛЬШЕ НЕТ', b: 'СПАСИБО ЗА ПОКУПКУ', small: true }); save(true); } else SND.no(); }, () => { }).then(() => { adBusy = false; last = 0; }); }
   const canBuy = () => { try { return !!Platform.canBuy; } catch (e) { return false; } };
   function shopDone(n, what) { if (!n) { SND.no(); return; } SND.gold(); SND.coin(); flash = 0.4; hop = 1; bq.push({ a: '+' + E.fmt(n), b: what, small: true }); save(true); }
   function buyL(id) { if (!E.buyLegacy(S, id)) { SND.no(); return; } SND.disc(); flashRow['g' + id] = T; save(); }
-  function doSail() { if (!E.sail(S)) { SND.no(); return; } SND.disc(); banner = { a: 'В ПУТЬ', b: 'ПЛЫВЁМ В НОВОЕ МОРЕ. ДОХОД ИДЁТ, СТРОИТЬ МОЖНО', t0: T, small: true }; save(true); }
+  function doSail() { if (!E.sail(S)) { SND.no(); return; } SND.disc(); between(); banner = { a: 'В ПУТЬ', b: 'ПЛЫВЁМ В НОВОЕ МОРЕ. ДОХОД ИДЁТ, СТРОИТЬ МОЖНО', t0: T, small: true }; save(true); }
   const BOT = +Q.get('bot') || 0; let botAcc = 0, botT = 0, botSea = 0, botLog = '';
   function bot(dt) {
     const L = lay(); botAcc += BOT * dt; for (; botAcc >= 1; botAcc--) tap(...toUI(L, L.W.TX + Math.random() * 40 - 20, L.W.TY + WORLD.geom(shown).B + 26));

@@ -53,7 +53,7 @@
   const SIZES = [0, 70, 235, 720, 980, 1080, 1950, 2650]; // подобрано по игроку, который скупает всё подряд (sim.mjs --greedy): он растёт быстрее всех
   const SIZE_MUL = 1.5;
   // каждой следующей черепахе для роста нужно больше построек: иначе с яйцами и наследием путь пролетал бы за 10 минут. Первый путь у игрока, который скупает всё подряд, около 70 минут, дальше 45 и около 40; время растёт от f очень круто, поэтому f взяты с запасом вниз
-  const TUNE = { pearlFree: true, f: [1, 1.5, 1.78, 1.9, 1.97, 2], step: 0.03 }; // во сколько раз больше построек на пути 1, 2, 3…; дальше по step за путь
+  const TUNE = { pearlFree: true, f: [1, 1.56, 1.896, 2.088, 2.212, 2.3], step: 0.03 }; // во сколько раз больше построек на пути 1, 2, 3…; дальше по step за путь
   const pathK = p => (p < TUNE.f.length ? TUNE.f[p] : TUNE.f[TUNE.f.length - 1] + TUNE.step * (p - TUNE.f.length + 1));
   const sizesOf = S => { const k = pathK((S && S.m && S.m.paths) || 0); return SIZES.map(x => Math.round(x * k)); };
   function sizeOf(total, S) { const Z = sizesOf(S); let s = 1; for (let i = 1; i < Z.length; i++) if (total >= Z[i]) s = i + 1; return s; }
@@ -119,6 +119,8 @@
     { id: 'primanka', name: 'ПРИМАНКА', d: 'ЗОЛОТОЙ ЧАС НА 5 СЕКУНД ДОЛЬШЕ', max: 4, c: 6, g: 2 },
     { id: 'sunduk', name: 'ТОЛСТЫЕ СУНДУКИ', d: 'В СУНДУКАХ В ПОЛТОРА РАЗА БОЛЬШЕ', max: 4, c: 5, g: 2 },
     { id: 'son', name: 'КРЕПКИЙ СОН', d: 'ПОКА ТЕБЯ НЕТ, РАКУШКИ КОПЯТСЯ НА 2 ЧАСА ДОЛЬШЕ', max: 4, c: 6, g: 2 },
+    // сток для яиц: остальное дерево выкупается к концу второго пути, дальше яйца копились без дела (ревью 09.12.2026)
+    { id: 'krov', name: 'ДРЕВНЯЯ КРОВЬ', d: 'ВЕСЬ ДОХОД +10% ЗА КАЖДЫЙ УРОВЕНЬ', max: 99, c: 150, g: 1.25 },
   ];
   const LG = Object.fromEntries(LEGACY.map(x => [x.id, x]));
   const leg = (S, id) => (S.m && S.m.leg[id]) || 0;
@@ -140,7 +142,7 @@
   const ancient = S => treasures(S) + new Set(S.m.cove.map(c => c.b)).size;
   const eggPower = S => 0.02 + 0.005 * ancient(S); // доля дохода за каждое яйцо, отложенное за всё время
   const COVE_MUL = 0.05; // каждая черепаха в Бухте
-  const metaMul = S => (1 + S.m.eggsAll * eggPower(S)) * (1 + COVE_MUL * S.m.cove.length) * Math.pow(1.25, leg(S, 'kladka')) * (1 + ACH_MUL * achCount(S)) * (1 + MON_MUL[S.m.mon || 0]);
+  const metaMul = S => (1 + S.m.eggsAll * eggPower(S)) * (1 + COVE_MUL * S.m.cove.length) * Math.pow(1.25, leg(S, 'kladka')) * (1 + 0.1 * leg(S, 'krov')) * (1 + ACH_MUL * achCount(S)) * (1 + MON_MUL[S.m.mon || 0]);
   // яйца за путь: от ракушек пути со спадом (степень 0,4)
   function eggsFor(S) { return Math.max(10, Math.floor(5 * Math.pow(Math.max(0, S.run) / 1.5e18, 0.4) * (breedOf(S).eggs || 1))); }
   function layEggs(S) {
